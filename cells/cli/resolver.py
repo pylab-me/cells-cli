@@ -137,7 +137,13 @@ def resolve_arguments(
     allow_prompt: bool = True,
     source_order: tuple[str, ...] = DEFAULT_SOURCE_ORDER,
 ) -> dict[str, Any]:
-    """Resolve and validate all arguments before the application invokes a handler."""
+    """Resolve and validate all arguments before invoking the handler.
+
+    Select the first present source, convert and validate once, then prompt
+    for missing or editable values when permitted. A failed conversion of
+    the winning source raises ResolutionError rather than falling through.
+    PromptInterruptError propagates to the navigation owner.
+    """
     result = {}
     for spec in command.arguments:
         raw, source = _select_source(spec, supplied, sources, source_order)

@@ -153,7 +153,11 @@ class Session:
         return menu.run_menu(spec, self.input, self.output, color=self.color_enabled)
 
     def run_menu_loop(self, spec: MenuSpec, action: Callable[[str, "Session"], None]) -> PromptFlow:
-        """Dispatch menu selections until the user navigates out of the menu."""
+        """Dispatch menu selections until the user navigates out of the menu.
+
+        BACK from an action returns to this menu; QUIT_ALL unwinds the session.
+        Other handler exceptions propagate to the caller.
+        """
         while True:
             choice = self.run_menu(spec)
             if choice.flow is not None:

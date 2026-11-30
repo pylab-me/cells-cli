@@ -36,6 +36,7 @@ def render_kv_rows(rows: Sequence[KvRow], *, color: bool = False) -> str:
 @dataclass(slots=True)
 class Table:
     """Accumulate mutable rows and render them against the declared headers."""
+
     # Intentionally mutable: handlers append rows incrementally before rendering.
     headers: Sequence[str]
     rows: list[tuple[str, ...]] = field(default_factory=list, init=False)

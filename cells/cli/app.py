@@ -67,7 +67,22 @@ class App:
         config: Mapping[str, Any] | str | Path | None = None,
         source_order: tuple[str, ...] = DEFAULT_SOURCE_ORDER,
     ):
-        """Configure application identity, deployment sources and banner policy without I/O."""
+        """Configure application identity and deployment sources without I/O.
+
+        Args:
+            name: Application name used in help and diagnostics.
+            version: Version displayed by the version option.
+            description: Application help text.
+            banner: Optional application identity to render.
+            banner_policy: Controls when the banner is shown.
+            env_files: Explicit dotenv paths, in increasing precedence.
+            config: Configuration mapping or TOML file path.
+            source_order: Source precedence with CLI first and default last.
+
+        Raises:
+            ValueError: The source order is invalid.
+            TypeError: The source order is not a tuple.
+        """
         self.name, self.version, self.description = name, version, description
         self.banner, self.banner_policy = banner, banner_policy
         self.env_files, self.config = tuple(env_files), config
@@ -187,7 +202,24 @@ class App:
         error_output: TextIO | None = None,
         machine: bool = False,
     ) -> int:
-        """Run sync or async commands at a CLI-owned entry point."""
+        """Run sync or async commands at a CLI-owned entry point.
+
+        Args:
+            argv: Arguments excluding the executable; None uses process argv.
+            session: Optional presentation session with caller-provided streams.
+            environ: Environment mapping; None uses the process environment.
+            error_output: Diagnostic stream; None uses stderr.
+            machine: Disable Session prompts, banners and library color.
+
+        Returns:
+            The handler's exit status, 0 for success, 2 for input errors,
+            or 130 for direct command cancellation.
+
+        Raises:
+            RuntimeError: An event loop is already running in this thread.
+
+        Handler failures and external cancellation propagate.
+        """
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -268,7 +300,14 @@ class App:
         error_output: TextIO | None = None,
         machine: bool = True,
     ) -> int:
-        """Run a noninteractive command in the caller's existing event loop."""
+        """Run a noninteractive command in the caller's existing event loop.
+
+        Accepts the same arguments and returns the same status as run, with
+        machine output enabled by default. Never creates or closes the host
+        loop. Session prompts are disabled even when machine is False.
+        Synchronous handlers and configuration reads remain blocking.
+        Handler failures and cancellation propagate.
+        """
         session = (
             session
             if session is not None

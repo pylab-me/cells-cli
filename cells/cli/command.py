@@ -55,7 +55,12 @@ class ArgumentSpec:
         return self.argument.label or self.name.replace("_", " ").capitalize()
 
     def convert(self, raw: Any) -> Any:
-        """Apply the same conversion and validation to every parameter source."""
+        """Apply the same conversion and validation to every parameter source.
+
+        Explicit converters take priority over built-in scalar conversion.
+        Choices and custom validation operate on the converted value.
+        Conversion and validation failures propagate to the caller.
+        """
         parser = self.argument.parse
         if parser is not None:
             value = parser(raw)

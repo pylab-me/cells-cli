@@ -49,7 +49,11 @@ def load_env_file(
     update_process_env: bool = True,
     strict: bool = False,
 ) -> dict[str, str]:
-    """Parse one dotenv file and optionally update the process environment."""
+    """Parse one dotenv file and optionally update the process environment.
+
+    Existing environment values win unless override is True. The returned
+    mapping contains the parsed file values, even when mutation is disabled.
+    """
     result = parse_env_file(path, strict=strict)
     if update_process_env:
         for key, value in result.items():
