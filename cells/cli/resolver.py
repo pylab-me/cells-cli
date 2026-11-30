@@ -123,8 +123,6 @@ def resolve_arguments(
         ):
             value = _prompt_argument(spec, value, session)
         if value is MISSING:
-            raise ResolutionError(
-                f"missing required argument {spec.cli_name}"
-            )
+            raise ResolutionError(f"missing required argument {spec.cli_name}")
         result[spec.name] = value
     return result
