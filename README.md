@@ -134,8 +134,14 @@ ruff format --check .
 python -m pytest -q
 ```
 
-The [Build workflow](.github/workflows/build.yml) runs Ruff, Linux tests on Python 3.13 and 3.14, wheel validation and an installed-wheel smoke test. Pull requests and manual runs do not publish packages. Successful pushes to `main` update the `rolling` GitHub prerelease; a push of `vX.Y.Z` publishes the validated wheel to GitHub Releases and PyPI. The tag must match `cells/cli/version.py`.
+The [Build workflow](.github/workflows/build.yml) runs Ruff, Linux tests on Python 3.13 and 3.14, wheel validation and an installed-wheel smoke test. Pull requests and manual builds produce artifacts only. Successful pushes to `main` update the `rolling` GitHub prerelease; a push of `vX.Y.Z` publishes the validated wheel to GitHub Releases. The tag must match `cells/cli/version.py`.
 
-PyPI publishing uses Trusted Publishing (OIDC). Configure the publisher for `pylab-me/cells-cli`, workflow `build.yml`, environment `pypi` before pushing a release tag. No PyPI API token is required.
+The independent [Publish PyPI workflow](.github/workflows/publish-pypi.yml) publishes the existing wheel from a stable GitHub release. Run it manually from `main` with the release tag after the Build workflow succeeds:
+
+```sh
+gh workflow run publish-pypi.yml --ref main -f tag=v0.2.1
+```
+
+Configure PyPI Trusted Publishing (OIDC) for `pylab-me/cells-cli`, workflow `publish-pypi.yml`, environment `pypi`. No PyPI API token is required. Builds and tag pushes never publish to PyPI automatically.
 
 Inspired by [cli-kit](https://github.com/pylab-me/cli-kit). Licensed under [MIT](LICENSE).
