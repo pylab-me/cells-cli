@@ -11,15 +11,14 @@ from cells.cli import (
     MenuItem,
     MenuSpec,
     PromptFlow,
-    PromptInterrupt,
     PromptInterruptError,
     Session,
     Table,
     Tone,
     display_width,
-    finish_session,
     kv,
     render_kv_rows,
+    run_action,
     strip_ansi,
     truncate_middle,
     wrap_text,
@@ -99,7 +98,7 @@ def test_session_shared_channels():
         assert key == "greet" and current is s
         current.print_message("Hello " + current.ask_text("Name"), Tone.GOOD)
 
-    assert s.run_submenu(spec(), action) is PromptFlow.QUIT_ALL
+    assert s.run_menu_loop(spec(), action) is PromptFlow.QUIT_ALL
     assert "Hello Ada" in s.output.getvalue()
     assert "Action cancelled" in s.output.getvalue()
     assert "\x1b" not in s.output.getvalue()
@@ -112,7 +111,7 @@ def test_handler_failure_propagates():
         raise RuntimeError("failure")
 
     with pytest.raises(RuntimeError, match="failure"):
-        s.run_submenu(spec(), action)
+        s.run_menu_loop(spec(), action)
 
 
 @pytest.mark.parametrize(
@@ -152,8 +151,8 @@ def test_text_geometry():
 
 def test_tables():
     table = Table(["名称", "STATE"])
-    table.push_row(["abc", "\x1b[32mOK\x1b[0m"])
-    table.push_row(["服务器", "ready"])
+    table.add_row(["abc", "\x1b[32mOK\x1b[0m"])
+    table.add_row(["服务器", "ready"])
     lines = table.render().splitlines()
     assert len({display_width(line) for line in lines}) == 1
     assert "\x1b" not in table.render()
@@ -214,10 +213,6 @@ def test_banner_pipe_and_policy():
     assert s.show_banner(mode=EntryMode.DIRECT)
 
 
-def test_prompt_interrupt_legacy_alias():
-    assert PromptInterrupt is PromptInterruptError
-
-
 @pytest.mark.parametrize("glyph", ["🇭🇰", "👍🏽", "✈️", "1️⃣", "👩‍💻"])
 def test_emoji_layout_preserves_graphemes(glyph):
     assert truncate_middle(glyph + "abc", 2) == glyph
@@ -226,5 +221,5 @@ def test_emoji_layout_preserves_graphemes(glyph):
 
 def test_finish_session_status():
     s = session("q\n")
-    assert finish_session(lambda: s.ask_text("Name")) == 130
-    assert finish_session(lambda: None) == 0
+    assert run_action(lambda: s.ask_text("Name")) == 130
+    assert run_action(lambda: None) == 0

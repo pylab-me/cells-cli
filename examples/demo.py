@@ -14,8 +14,8 @@ from cells.cli import (
     Table,
     Tone,
     __version__,
-    finish_session,
     kv,
+    run_action,
 )
 
 
@@ -44,7 +44,7 @@ def run_command(command: Command, session: Session) -> None:
             session.print_kv_rows([kv("Runtime", "Python"), kv("Presentation", "cells-cli")])
             t = Table(["LAYER", "STATE"])
             for layer in ("parse", "present", "work"):
-                t.push_row([layer, session.status_badge("ready")])
+                t.add_row([layer, session.render_status("ready")])
             session.print_table(t)
         case "greet":
             name = command.value if command.value is not None else session.ask_text("Name", "world")
@@ -96,10 +96,10 @@ def main() -> int:
         value = getattr(args, "value", None)
         if args.command in ("greet", "count") and value is None and not session.interactive:
             parser.error("provide a value in non-interactive mode")
-        return finish_session(lambda: run_command(Command(args.command, value), session))
+        return run_action(lambda: run_command(Command(args.command, value), session))
     elif session.interactive:
         session.show_banner(mode=EntryMode.INTERACTIVE)
-        session.run_submenu(MENU, lambda key, current: run_command(Command(key), current))
+        session.run_menu_loop(MENU, lambda key, current: run_command(Command(key), current))
     else:
         session.show_banner(mode=EntryMode.FALLBACK_HELP)
         parser.print_help(file=session.output)

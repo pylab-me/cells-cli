@@ -62,3 +62,11 @@ def format_human_int(value: int) -> str:
                 )
             return f"{quotient:.1f}".removesuffix(".0") + suffix
     return str(value)
+
+
+def parse_human_int_or_default(value: str | int | float | None, default: int) -> int:
+    """Parse a human-readable integer, returning the default if absent or invalid."""
+    try:
+        return parse_human_int(value) if value is not None else default
+    except ValueError:
+        return default

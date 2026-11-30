@@ -97,7 +97,7 @@ class Session:
         self.output.write(paint(text if color else strip_ansi(text), tone, color=color) + "\n")
 
     def print_section(self, title: str, detail: Sequence[str] = ()) -> None:
-        self.output.write(render.section(title, detail, color=self.color) + "\n")
+        self.output.write(render.render_section(title, detail, color=self.color) + "\n")
 
     def print_table(self, table: render.Table) -> None:
         if not table.is_empty():
@@ -107,13 +107,15 @@ class Session:
         if rows:
             self.output.write(render.render_kv_rows(rows, color=self.color) + "\n")
 
-    def status_badge(self, text: str, mapping: Mapping[str, Tone] | None = None) -> str:
-        return render.status_badge(text, mapping, color=self.color)
+    def render_status(self, text: str, mapping: Mapping[str, Tone] | None = None) -> str:
+        return render.render_status(text, mapping, color=self.color)
 
     def run_menu(self, spec: MenuSpec) -> MenuChoice:
+        """Read one menu choice, without invoking a command handler."""
         return menu.run_menu(spec, self.input, self.output, color=self.color)
 
-    def run_submenu(self, spec: MenuSpec, action: Callable[[str, "Session"], None]) -> PromptFlow:
+    def run_menu_loop(self, spec: MenuSpec, action: Callable[[str, "Session"], None]) -> PromptFlow:
+        """Dispatch menu selections until the user navigates out of the menu."""
         while True:
             choice = self.run_menu(spec)
             if choice.flow is not None:
@@ -132,7 +134,7 @@ class Session:
                 self.print_message("Action cancelled; returned to this menu.", Tone.MUTED)
 
 
-def finish_session(action: Callable[[], None]) -> int:
+def run_action(action: Callable[[], None]) -> int:
     """Return a shell status for a standalone action without hiding handler failures."""
     try:
         action()

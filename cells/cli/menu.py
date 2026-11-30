@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import TextIO
 
 from .errors import PromptFlow, PromptInterruptError
-from .prompt import parse_prompt_flow, read_line
-from .render import section
+from .prompt import parse_navigation, read_prompt_input
+from .render import render_section
 from .style import Tone, paint
 from .text import display_width, pad_to_width
 
@@ -39,9 +39,9 @@ class MenuSpec:
         object.__setattr__(self, "items", tuple(self.items))
         object.__setattr__(self, "subtitle_lines", tuple(self.subtitle_lines))
         # Reject ambiguous navigation before the first menu is displayed.
-        self.lookup()
+        self._build_token_index()
 
-    def lookup(self) -> dict[str, str]:
+    def _build_token_index(self) -> dict[str, str]:
         """Map accepted input tokens to unique action keys."""
         index: dict[str, str] = {}
         keys: set[str] = set()
@@ -51,7 +51,7 @@ class MenuSpec:
             keys.add(_normalize_token(item.key))
             for raw in (item.number, item.key, item.label, *item.aliases):
                 token = _normalize_token(raw)
-                if not token or parse_prompt_flow(token) is not None:
+                if not token or parse_navigation(token) is not None:
                     raise ValueError(f"Empty or reserved menu token: {raw!r}")
                 if token in index and index[token] != item.key:
                     raise ValueError(f"Ambiguous menu token: {raw!r}")
@@ -70,8 +70,8 @@ class MenuChoice:
 
 
 def run_menu(spec: MenuSpec, input: TextIO, output: TextIO, *, color: bool = False) -> MenuChoice:
-    index = spec.lookup()
-    output.write(section(spec.title, spec.subtitle_lines, color=color) + "\n")
+    index = spec._build_token_index()
+    output.write(render_section(spec.title, spec.subtitle_lines, color=color) + "\n")
     number_width = max((display_width(i.number) for i in spec.items), default=1)
     label_width = max((display_width(i.label) for i in spec.items), default=0)
     for item in spec.items:
@@ -91,7 +91,7 @@ def run_menu(spec: MenuSpec, input: TextIO, output: TextIO, *, color: bool = Fal
     )
     while True:
         try:
-            token = _normalize_token(read_line(input, output, "Select: "))
+            token = _normalize_token(read_prompt_input(input, output, "Select: "))
         except PromptInterruptError as interrupt:
             return MenuChoice(flow=interrupt.flow)
         if token in index:

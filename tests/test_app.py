@@ -13,14 +13,13 @@ from cells.cli import (
     find_env_files,
     format_human_int,
     get_env,
-    get_env_bool,
     is_env_true,
     load_env_file,
     load_env_files,
     parse_bool,
     parse_env_file,
     parse_human_int,
-    safe_env_int,
+    parse_human_int_or_default,
 )
 from cells.cli.app import App
 
@@ -216,13 +215,13 @@ def test_env_helpers(tmp_path, monkeypatch):
     )
     assert get_env("CELLS_TEST_KEY") is None
     load_env_file(f)
-    assert is_env_true("CELLS_TEST_KEY") and get_env_bool("CELLS_TEST_KEY")
+    assert is_env_true("CELLS_TEST_KEY")
     load_env_file(g)
     assert get_env("CELLS_TEST_KEY") == "yes"
     load_env_file(g, override=True)
     assert get_env("CELLS_TEST_KEY") == "no"
-    assert safe_env_int("bad", 9) == 9
-    assert safe_env_int("1Ki", 9) == 1024
+    assert parse_human_int_or_default("bad", 9) == 9
+    assert parse_human_int_or_default("1Ki", 9) == 1024
 
 
 def test_no_implicit_environment_mutation(tmp_path, monkeypatch):
@@ -283,3 +282,14 @@ def test_menu_cancel_is_navigation():
     assert "q/qq=exit" in out
     assert "q=exit · qq=exit" not in out
     assert not err
+
+
+def test_environment_predicate_and_strict_converter(monkeypatch):
+    monkeypatch.delenv("CELLS_BOOL", raising=False)
+    assert is_env_true("CELLS_BOOL", default=True)
+    monkeypatch.setenv("CELLS_BOOL", "typo")
+    assert not is_env_true("CELLS_BOOL", default=True)
+    with pytest.raises(ValueError):
+        parse_bool("typo")
+    assert parse_human_int_or_default(None, 9) == 9
+    assert parse_human_int_or_default(0, 9) == 0

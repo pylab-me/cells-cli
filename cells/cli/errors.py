@@ -17,9 +17,5 @@ class PromptInterruptError(Exception):
         super().__init__(flow.value)
 
 
-# @Human: Preserve the public name from the initial Python implementation.
-PromptInterrupt = PromptInterruptError
-
-
 class ValidationError(ValueError):
     """A user-correctable form validation failure."""

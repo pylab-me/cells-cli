@@ -34,7 +34,7 @@ class Table:
     def __post_init__(self) -> None:
         self.headers = tuple(self.headers)
 
-    def push_row(self, row: Sequence[object]) -> None:
+    def add_row(self, row: Sequence[object]) -> None:
         self.rows.append(tuple(map(str, row)))
 
     def is_empty(self) -> bool:
@@ -63,7 +63,7 @@ class Table:
         )
 
 
-def section(title: str, detail: Sequence[str] = (), *, color: bool = False) -> str:
+def render_section(title: str, detail: Sequence[str] = (), *, color: bool = False) -> str:
     rule = paint("─" * 64, Tone.MUTED, color=color)
     return "\n".join(
         [
@@ -101,7 +101,7 @@ _STATUS = {
 }
 
 
-def status_badge(
+def render_status(
     text: str, mapping: Mapping[str, Tone] | None = None, *, color: bool = False
 ) -> str:
     normalized = text.strip().lower()
@@ -112,5 +112,5 @@ def status_badge(
     return paint(text, tone, bold=True, color=color)
 
 
-def yes_no(value: bool, *, color: bool = False) -> str:
-    return status_badge("yes" if value else "no", color=color)
+def render_yes_no(value: bool, *, color: bool = False) -> str:
+    return render_status("yes" if value else "no", color=color)

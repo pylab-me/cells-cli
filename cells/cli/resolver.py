@@ -9,7 +9,7 @@ from typing import Any
 
 from .command import MISSING, ArgumentSpec, CommandSpec
 from .env import parse_env_file
-from .prompt import read_line
+from .prompt import read_prompt_input
 from .session import Session
 from .style import Tone
 
@@ -80,7 +80,7 @@ def _prompt_argument(spec: ArgumentSpec, value: Any, session: Session) -> Any:
         label += " (" + "/".join(map(str, spec.argument.choices)) + ")"
     suffix = "" if value is MISSING else f" [{value}]"
     while True:
-        text = read_line(session.input, session.output, f"{label}{suffix}: ")
+        text = read_prompt_input(session.input, session.output, f"{label}{suffix}: ")
         # @AI: Enter preserves the validated typed value; converting its display text
         # again could fail for custom converters or lose information.
         if not text and value is not MISSING:

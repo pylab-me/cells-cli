@@ -3,6 +3,9 @@
 - Prefer conventional Python and industry names with precise observable semantics.
   Use small domain boundaries, high cohesion and low coupling. Add a module only when
   it owns a distinct responsibility; no speculative framework layers or empty directories.
+  One concept has one canonical name. Names distinguish pure rendering, I/O, parsing,
+  environment lookup and command execution. Do not retain aliases without a real
+  compatibility obligation.
 - App is the composition root: registration, routing and handler invocation. Command
   declarations own conversion and validation; parser owns argv/help; resolver owns
   parameter sources, precedence and form completion. Presentation owns line-mode I/O

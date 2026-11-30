@@ -162,5 +162,5 @@ class App:
             if code:
                 current.print_message(f"Command exited with status {code}.", Tone.WARN)
 
-        session.run_submenu(menu, action)
+        session.run_menu_loop(menu, action)
         return 0

@@ -6,8 +6,8 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import Annotated, Any, get_args, get_origin, get_type_hints
 
+from .converters import parse_bool
 from .session import Session
-from .types import parse_bool
 
 
 class _Missing(Enum):

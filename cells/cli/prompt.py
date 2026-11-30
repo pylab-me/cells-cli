@@ -6,7 +6,7 @@ from typing import TextIO
 from .errors import PromptFlow, PromptInterruptError
 
 
-def parse_prompt_flow(value: str) -> PromptFlow | None:
+def parse_navigation(value: str) -> PromptFlow | None:
     match value.strip().lower():
         case "q" | "back" | "cancel":
             return PromptFlow.BACK
@@ -15,7 +15,8 @@ def parse_prompt_flow(value: str) -> PromptFlow | None:
     return None
 
 
-def read_line(input: TextIO, output: TextIO, prompt: str) -> str:
+def read_prompt_input(input: TextIO, output: TextIO, prompt: str) -> str:
+    """Read trimmed input and raise a navigation interrupt for reserved commands or EOF."""
     output.write(prompt)
     output.flush()
     value = input.readline()
@@ -23,14 +24,14 @@ def read_line(input: TextIO, output: TextIO, prompt: str) -> str:
     if value == "":
         raise PromptInterruptError(PromptFlow.QUIT_ALL)
     value = value.strip()
-    if (flow := parse_prompt_flow(value)) is not None:
+    if (flow := parse_navigation(value)) is not None:
         raise PromptInterruptError(flow)
     return value
 
 
 def ask_text(input: TextIO, output: TextIO, label: str, default: str | None = None) -> str:
     while True:
-        value = read_line(input, output, f"{label} [{default}]: " if default else f"{label}: ")
+        value = read_prompt_input(input, output, f"{label} [{default}]: " if default else f"{label}: ")
         if value:
             return value
         if default is not None:
@@ -41,7 +42,7 @@ def ask_text(input: TextIO, output: TextIO, label: str, default: str | None = No
 def ask_yes_no(input: TextIO, output: TextIO, label: str, default_yes: bool = False) -> bool:
     suffix = "[Y/n]" if default_yes else "[y/N]"
     while True:
-        value = read_line(input, output, f"{label} {suffix}: ").lower()
+        value = read_prompt_input(input, output, f"{label} {suffix}: ").lower()
         if not value:
             return default_yes
         if value in ("y", "yes"):
@@ -59,7 +60,7 @@ def select_one(input: TextIO, output: TextIO, label: str, items: Sequence[str]) 
     for i, item in enumerate(items, 1):
         output.write(f"  {i}) {item}\n")
     while True:
-        value = read_line(input, output, "> ")
+        value = read_prompt_input(input, output, "> ")
         if value.isascii() and value.isdecimal():
             # Avoid int() limits for arbitrarily large input.
             number = value.lstrip("0") or "0"
@@ -79,7 +80,7 @@ def ask_parsed[T](
     default: str | None = None,
 ) -> T:
     while True:
-        value = read_line(
+        value = read_prompt_input(
             input, output, f"{label}: " if default is None else f"{label} [{default}]: "
         )
         candidate = default if value == "" and default is not None else value

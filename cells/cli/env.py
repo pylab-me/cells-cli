@@ -4,29 +4,20 @@ import os
 import re
 from pathlib import Path
 
-from .types import TRUTHY_VALUES, parse_human_int
+from .converters import TRUTHY_VALUES
 
 
 _ENV_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$")
 
 
 def get_env[T](key: str, default: T | None = None) -> str | T | None:
+    """Read a trimmed environment value; missing or blank values use the default."""
     return os.getenv(key, "").strip() or default
 
 
 def is_env_true(key: str, default: bool = False) -> bool:
+    """Test a truthy environment value; unknown nonblank tokens are false."""
     return (get_env(key, default=str(default)) or "").lower() in TRUTHY_VALUES
-
-
-def get_env_bool(key: str, default: bool = False) -> bool:
-    return is_env_true(key, default)
-
-
-def safe_env_int(value: str | None, default: int) -> int:
-    try:
-        return parse_human_int(value) if value is not None else default
-    except ValueError:
-        return default
 
 
 def parse_env_file(path: str | Path, *, strict: bool = False) -> dict[str, str]:
