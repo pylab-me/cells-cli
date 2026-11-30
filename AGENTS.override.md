@@ -1,7 +1,7 @@
-# cells-cli
+# AGENTS.override.md
 
 - Convention first, semantics first: one concept, one name. Small DDD,
-  high cohesion, low coupling; no speculative abstractions or directories.
+  no speculative abstractions or directories.
 - App owns registration, dispatch, source order and CLI asyncio Runner lifetime.
   Resolver applies precedence (CLI first, default last); Parser owns argv/help;
   Command owns declarations/conversion; Session owns presentation I/O.
