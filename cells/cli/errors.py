@@ -8,10 +8,14 @@ class PromptFlow(StrEnum):
     QUIT_ALL = "quit_all"
 
 
-class PromptInterrupt(Exception):
+class PromptInterruptError(Exception):
     def __init__(self, flow: PromptFlow):
         self.flow = flow
         super().__init__(flow.value)
+
+
+# @Human: Preserve the public name from the initial Python implementation.
+PromptInterrupt = PromptInterruptError
 
 
 class ValidationError(ValueError):

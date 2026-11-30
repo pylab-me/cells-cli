@@ -1,10 +1,11 @@
 """The single source of truth for CLI arguments, prompts and help."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 import inspect
 from typing import Any, Annotated, get_args, get_origin, get_type_hints
+from .session import Session
 from .types import parse_bool
 
 
@@ -81,8 +82,6 @@ class CommandSpec:
 
 
 def build_command(name: str, description: str, handler: Callable[..., Any]) -> CommandSpec:
-    from .session import Session
-
     hints = get_type_hints(handler, include_extras=True)
     args = []
     takes_session = False
@@ -101,8 +100,6 @@ def build_command(name: str, description: str, handler: Callable[..., Any]) -> C
             specs = [item for item in metadata if isinstance(item, Argument)]
             if len(specs) != 1 or isinstance(default, Argument):
                 raise TypeError("use exactly one Argument declaration")
-            from dataclasses import replace
-
             argument = specs[0]
             if default is not inspect.Parameter.empty:
                 if argument.default is not MISSING:

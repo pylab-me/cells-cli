@@ -13,16 +13,16 @@ Pure Python command and presentation toolkit for friendly command-line programs,
 ## Install and test locally
 
 ```sh
-python -m pip install -e '.[test]'
-python -m pytest
-# Optional development checks (Ruff configuration is in ruff.toml)
-python -m pip install ruff
+python -m pip install -e '.[test]' -r requirements.txt
 ruff check .
 ruff format --check .
+python -m pytest
 python examples/demo.py status
 python examples/demo.py greet Ada
 python examples/demo.py
 ```
+
+CI verifies Linux only, on Python 3.13 and 3.14. Ruff lint and format checks must pass before tests and wheel construction. `ruff.toml` remains the lint/format authority; its target is `py313`.
 
 ## Declarative commands (v0.2.0)
 
@@ -91,7 +91,7 @@ When using Session independently, the caller supplies entry mode rather than the
 
 ## Input and output
 
-`Session` accepts injected text streams, e.g. `StringIO`. `ask_text`, `ask_yes_no`, `ask_parsed`, `select_one`, `run_menu`, and `run_submenu` all share those streams. `ask_parsed` retries only `ValueError` (including `ValidationError`); other exceptions propagate. `q/back/cancel` and `qq/quit/exit` are reserved navigation words; EOF is `QUIT_ALL`. `KeyboardInterrupt` and application exceptions are not swallowed. `MenuSpec` supports static and dynamic items without duplicate models; ambiguous and reserved tokens are rejected at declaration.
+`Session` accepts injected text streams, e.g. `StringIO`. `ask_text`, `ask_yes_no`, `ask_parsed`, `select_one`, `run_menu`, and `run_submenu` all share those streams. `ask_parsed` retries only `ValueError` (including `ValidationError`); other exceptions propagate. `q/back/cancel` and `qq/quit/exit` are reserved navigation words; EOF is `QUIT_ALL`. Navigation uses `PromptInterruptError` (`PromptInterrupt` remains an alias); it is distinct from validation and application failures. `KeyboardInterrupt` and application exceptions are not swallowed. `MenuSpec` supports static and dynamic items without duplicate models; ambiguous and reserved tokens are rejected at declaration.
 
 `display_width` ignores supported ANSI escapes; `wrap_text` and `truncate_middle` intentionally return plain text to avoid broken escape sequences. Apply tone after layout. Terminal cell width is an approximation of the terminal's actual Unicode support. Untrusted control characters should be sanitized by the application before display. No terminal cursor movement is generated.
 

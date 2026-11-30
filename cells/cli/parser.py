@@ -2,11 +2,12 @@
 
 import argparse
 from collections.abc import Sequence
+from functools import partial
 from typing import TextIO
-from .command import CommandSpec
+from .command import CommandSpec, MISSING
 
 
-class ParserExit(Exception):
+class ParserExitError(Exception):
     def __init__(self, status: int):
         self.status = status
 
@@ -39,7 +40,7 @@ class Parser(argparse.ArgumentParser):
     def exit(self, status=0, message=None):
         if message:
             (self.error_output if status else self.output).write(message)
-        raise ParserExit(status)
+        raise ParserExitError(status)
 
     def error(self, message):
         self.print_usage(self.error_output)
@@ -54,8 +55,6 @@ def build_parser(
     output: TextIO,
     error_output: TextIO,
 ) -> Parser:
-    from functools import partial
-
     factory = partial(Parser, output=output, error_output=error_output)
     root = factory(prog=name, description=description)
     root.add_argument(
@@ -96,8 +95,6 @@ def build_parser(
                 details.append(f"env: {a.env}")
             if a.config:
                 details.append(f"config: {a.config}")
-            from .command import MISSING
-
             if a.default is not MISSING:
                 details.append(f"default: {a.default}")
             if a.choices:

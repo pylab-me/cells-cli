@@ -6,7 +6,7 @@ import sys
 from typing import TextIO
 from . import prompt, menu, render
 from .banner import Banner, BannerPolicy, BannerStyle, EntryMode
-from .errors import PromptFlow, PromptInterrupt
+from .errors import PromptFlow, PromptInterruptError
 from .menu import MenuChoice, MenuSpec
 from .style import ColorChoice, Tone, paint
 from .text import strip_ansi
@@ -124,12 +124,12 @@ class Session:
             )
             try:
                 action(choice.key, self)
-            except PromptInterrupt as interrupt:
+            except PromptInterruptError as interrupt:
                 if interrupt.flow is PromptFlow.QUIT_ALL:
                     return interrupt.flow
                 self.print_message("Action cancelled; returned to this menu.", Tone.MUTED)
 
 
 def finish_session(action: Callable[[], None]) -> None:
-    with contextlib.suppress(PromptInterrupt):
+    with contextlib.suppress(PromptInterruptError):
         action()

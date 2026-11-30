@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from typing import TextIO
-from .errors import PromptFlow, PromptInterrupt
+from .errors import PromptFlow, PromptInterruptError
 
 
 def parse_prompt_flow(value: str) -> PromptFlow | None:
@@ -19,10 +19,10 @@ def read_line(input: TextIO, output: TextIO, prompt: str) -> str:
     output.flush()
     value = input.readline()
     if value == "":
-        raise PromptInterrupt(PromptFlow.QUIT_ALL)
+        raise PromptInterruptError(PromptFlow.QUIT_ALL)
     value = value.strip()
     if (flow := parse_prompt_flow(value)) is not None:
-        raise PromptInterrupt(flow)
+        raise PromptInterruptError(flow)
     return value
 
 
@@ -52,7 +52,7 @@ def ask_yes_no(input: TextIO, output: TextIO, label: str, default_yes: bool = Fa
 def select_one(input: TextIO, output: TextIO, label: str, items: Sequence[str]) -> str:
     if not items:
         output.write(f"No selectable items available for {label}.\n")
-        raise PromptInterrupt(PromptFlow.BACK)
+        raise PromptInterruptError(PromptFlow.BACK)
     output.write(f"{label}:\n")
     for i, item in enumerate(items, 1):
         output.write(f"  {i}) {item}\n")

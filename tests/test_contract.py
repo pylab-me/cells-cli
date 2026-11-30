@@ -10,6 +10,7 @@ from cells.cli import (
     MenuSpec,
     PromptFlow,
     PromptInterrupt,
+    PromptInterruptError,
     Session,
     Table,
     Tone,
@@ -69,7 +70,7 @@ def test_menu_retry():
 )
 def test_navigation(token, flow):
     s = session(token + "\n" if token else "")
-    with pytest.raises(PromptInterrupt) as exc:
+    with pytest.raises(PromptInterruptError) as exc:
         s.ask_text("Name")
     assert exc.value.flow is flow
 
@@ -197,3 +198,7 @@ def test_banner_pipe_and_policy():
     assert not s.show_banner(mode=EntryMode.MACHINE)
     assert not s.show_banner(mode=EntryMode.VERSION)
     assert s.show_banner(mode=EntryMode.DIRECT)
+
+
+def test_prompt_interrupt_legacy_alias():
+    assert PromptInterrupt is PromptInterruptError

@@ -8,11 +8,11 @@ import sys
 import tomllib
 from typing import Any, TextIO
 from .banner import Banner, BannerPolicy, EntryMode
-from .command import ArgumentSpec, CommandSpec, MISSING, build_command
+from .command import CommandSpec, MISSING, build_command
 from .env import parse_env_file
-from .errors import PromptInterrupt
+from .errors import PromptInterruptError
 from .menu import MenuItem, MenuSpec
-from .parser import ParserExit, build_parser
+from .parser import ParserExitError, build_parser
 from .prompt import read_line
 from .session import Session
 from .style import ColorChoice, Tone
@@ -179,7 +179,7 @@ class App:
         )
         try:
             values = vars(parser.parse_args(argv))
-        except ParserExit as exc:
+        except ParserExitError as exc:
             return exc.status
         active = values.pop("_active_parser")
         key = values.pop("_command", None)
@@ -213,12 +213,12 @@ class App:
             except ResolutionError as exc:
                 error_output.write(f"{active.prog}: error: {exc}\n")
                 return 2
-            except PromptInterrupt:
+            except PromptInterruptError:
                 return 0
             session.show_banner(mode=EntryMode.MACHINE if machine else EntryMode.DIRECT)
             try:
                 return self._invoke(self._commands[key], resolved, session)
-            except PromptInterrupt:
+            except PromptInterruptError:
                 return 0
         session.show_banner(mode=EntryMode.INTERACTIVE)
         menu = MenuSpec(

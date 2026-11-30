@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from collections.abc import Sequence
-from .errors import PromptFlow, PromptInterrupt
+from .errors import PromptFlow, PromptInterruptError
 from .prompt import parse_prompt_flow, read_line
 from .render import section
 from .style import Tone, paint
@@ -88,7 +88,7 @@ def run_menu(spec: MenuSpec, input: TextIO, output: TextIO, *, color: bool = Fal
     while True:
         try:
             token = _normalize(read_line(input, output, "Select: "))
-        except PromptInterrupt as interrupt:
+        except PromptInterruptError as interrupt:
             return MenuChoice(flow=interrupt.flow)
         if token in index:
             return MenuChoice(key=index[token])

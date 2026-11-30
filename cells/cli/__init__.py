@@ -1,7 +1,7 @@
 """Public, parser-independent presentation API."""
 
 from .banner import Banner, BannerPolicy, BannerStyle, EntryMode
-from .errors import PromptFlow, PromptInterrupt, ValidationError
+from .errors import PromptFlow, PromptInterrupt, PromptInterruptError, ValidationError
 from .menu import MenuChoice, MenuItem, MenuSpec
 from .render import KvRow, Table, kv, render_kv_rows, status_badge, yes_no
 from .session import Session, finish_session
@@ -17,6 +17,7 @@ __all__ = [
     "Tone",
     "PromptFlow",
     "PromptInterrupt",
+    "PromptInterruptError",
     "ValidationError",
     "MenuChoice",
     "MenuItem",
