@@ -1,10 +1,11 @@
 """Optional command application layer over the standalone presentation API."""
 
-from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
 import re
 import sys
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Any, TextIO
+
 from .banner import Banner, BannerPolicy, EntryMode
 from .command import CommandSpec, build_command
 from .errors import CANCELLED_EXIT_CODE, PromptInterruptError

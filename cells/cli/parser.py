@@ -4,7 +4,8 @@ import argparse
 from collections.abc import Sequence
 from functools import partial
 from typing import TextIO
-from .command import CommandSpec, MISSING
+
+from .command import MISSING, CommandSpec
 
 
 class ParserExitError(Exception):

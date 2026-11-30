@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
+
 from .style import Tone, paint
 from .text import display_width, pad_to_width, strip_ansi, wrap_text
 

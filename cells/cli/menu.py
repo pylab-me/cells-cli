@@ -1,13 +1,14 @@
 """One declaration model for static and runtime menus."""
 
-from dataclasses import dataclass
 from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TextIO
+
 from .errors import PromptFlow, PromptInterruptError
 from .prompt import parse_prompt_flow, read_line
 from .render import section
 from .style import Tone, paint
 from .text import display_width, pad_to_width
-from typing import TextIO
 
 
 def _normalize_token(value: str) -> str:

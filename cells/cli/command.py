@@ -1,10 +1,11 @@
 """The single source of truth for CLI arguments, prompts and help."""
 
+import inspect
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum
-import inspect
-from typing import Any, Annotated, get_args, get_origin, get_type_hints
+from typing import Annotated, Any, get_args, get_origin, get_type_hints
+
 from .session import Session
 from .types import parse_bool
 

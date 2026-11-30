@@ -1,8 +1,8 @@
 """Semantic styling and output-stream-aware color resolution."""
 
+import os
 from collections.abc import Mapping
 from enum import StrEnum
-import os
 from typing import TextIO
 
 

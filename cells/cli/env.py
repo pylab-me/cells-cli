@@ -3,7 +3,9 @@
 import os
 import re
 from pathlib import Path
+
 from .types import TRUTHY_VALUES, parse_human_int
+
 
 _ENV_LINE_RE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$")
 

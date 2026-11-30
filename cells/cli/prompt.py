@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from typing import TextIO
+
 from .errors import PromptFlow, PromptInterruptError
 
 

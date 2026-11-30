@@ -2,7 +2,9 @@
 
 import re
 import unicodedata
+
 import regex
+
 
 # Strip CSI, OSC (including hyperlinks), DCS/SOS/PM/APC and simple ESC codes.
 _ANSI = re.compile(

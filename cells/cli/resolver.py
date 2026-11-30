@@ -1,13 +1,13 @@
 """Resolve command values from explicit configuration and optional interactive input."""
 
+import os
+import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-import os
-import tomllib
 from typing import Any
 
-from .command import ArgumentSpec, CommandSpec, MISSING
+from .command import MISSING, ArgumentSpec, CommandSpec
 from .env import parse_env_file
 from .prompt import read_line
 from .session import Session

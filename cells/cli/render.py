@@ -1,7 +1,8 @@
 """Pure line-mode renderers; formatting does not own I/O."""
 
-from dataclasses import dataclass, field
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
 from .style import Tone, paint
 from .text import display_width, pad_to_width, strip_ansi
 

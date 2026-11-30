@@ -1,10 +1,11 @@
 """A session is the sole owner of presentation input/output policy."""
 
-from collections.abc import Callable, Mapping, Sequence
 import os
 import sys
+from collections.abc import Callable, Mapping, Sequence
 from typing import TextIO
-from . import prompt, menu, render
+
+from . import menu, prompt, render
 from .banner import Banner, BannerPolicy, BannerStyle, EntryMode
 from .errors import CANCELLED_EXIT_CODE, PromptFlow, PromptInterruptError
 from .menu import MenuChoice, MenuSpec

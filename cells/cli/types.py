@@ -1,7 +1,8 @@
 """Reusable parameter converters; independent of argparse and presentation."""
 
-from decimal import Decimal, ROUND_HALF_EVEN, localcontext
 import re
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+
 
 TRUTHY_VALUES = frozenset({"1", "true", "yes", "on", "y", "t", "enabled"})
 FALSY_VALUES = frozenset({"0", "false", "no", "off", "n", "f", "disabled"})

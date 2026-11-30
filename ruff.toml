@@ -41,10 +41,6 @@ ignore = [
     # markers", not full docstring coverage; pydocstyle's coverage and
     # format rules conflict with the established style tree-wide.
     "D", # pydocstyle, whole family
-    # The isort settings below are stricter than the tree's current
-    # order (~100 hits of backlog). Enabling I001 needs its own
-    # autofix wave with a full test pass; until then it is noise here.
-    "I001", # unsorted imports
 ]
 
 # Prevent --fix from removing imports that may be needed for side effects
