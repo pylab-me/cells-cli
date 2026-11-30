@@ -25,6 +25,7 @@ class ColorChoice(StrEnum):
             return True
         if self is ColorChoice.NEVER:
             return False
+        # Explicit color policy wins; NO_COLOR takes precedence only in AUTO mode.
         env = os.environ if env is None else env
         if "NO_COLOR" in env:
             return False

@@ -18,6 +18,7 @@ def read_line(input: TextIO, output: TextIO, prompt: str) -> str:
     output.write(prompt)
     output.flush()
     value = input.readline()
+    # EOF is different from an empty line, which may accept a default.
     if value == "":
         raise PromptInterruptError(PromptFlow.QUIT_ALL)
     value = value.strip()
@@ -83,5 +84,6 @@ def ask_parsed[T](
         candidate = default if value == "" and default is not None else value
         try:
             return parse(candidate)
+        # Only user-correctable conversion failures should retry.
         except ValueError as error:
             output.write(f"Invalid value: {error}. Try again, or type 'q' to cancel.\n")

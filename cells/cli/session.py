@@ -64,6 +64,7 @@ class Session:
         ):
             return False
         # @AI: Use the injected output; never use a hidden stdout channel.
+        # Noninteractive fallback help must remain readable without terminal styling.
         plain = mode is EntryMode.FALLBACK_HELP or not self.output.isatty()
         self.output.write(
             self.banner.render(
@@ -124,6 +125,7 @@ class Session:
             )
             try:
                 action(choice.key, self)
+            # BACK returns to the owning menu; QUIT_ALL unwinds the session.
             except PromptInterruptError as interrupt:
                 if interrupt.flow is PromptFlow.QUIT_ALL:
                     return interrupt.flow

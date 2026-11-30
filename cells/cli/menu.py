@@ -10,7 +10,7 @@ from .text import display_width, pad_to_width
 from typing import TextIO
 
 
-def _normalize(value: str) -> str:
+def _normalize_token(value: str) -> str:
     return value.strip().casefold()
 
 
@@ -37,17 +37,19 @@ class MenuSpec:
     def __post_init__(self) -> None:
         object.__setattr__(self, "items", tuple(self.items))
         object.__setattr__(self, "subtitle_lines", tuple(self.subtitle_lines))
+        # Reject ambiguous navigation before the first menu is displayed.
         self.lookup()
 
     def lookup(self) -> dict[str, str]:
+        """Map accepted input tokens to unique action keys."""
         index: dict[str, str] = {}
         keys: set[str] = set()
         for item in self.items:
-            if _normalize(item.key) in keys:
+            if _normalize_token(item.key) in keys:
                 raise ValueError(f"Duplicate menu key: {item.key!r}")
-            keys.add(_normalize(item.key))
+            keys.add(_normalize_token(item.key))
             for raw in (item.number, item.key, item.label, *item.aliases):
-                token = _normalize(raw)
+                token = _normalize_token(raw)
                 if not token or parse_prompt_flow(token) is not None:
                     raise ValueError(f"Empty or reserved menu token: {raw!r}")
                 if token in index and index[token] != item.key:
@@ -87,7 +89,7 @@ def run_menu(spec: MenuSpec, input: TextIO, output: TextIO, *, color: bool = Fal
     )
     while True:
         try:
-            token = _normalize(read_line(input, output, "Select: "))
+            token = _normalize_token(read_line(input, output, "Select: "))
         except PromptInterruptError as interrupt:
             return MenuChoice(flow=interrupt.flow)
         if token in index:

@@ -46,6 +46,7 @@ class ArgumentSpec:
         return self.argument.label or self.name.replace("_", " ").capitalize()
 
     def convert(self, raw: Any) -> Any:
+        """Apply the same conversion and validation to every parameter source."""
         parser = self.argument.parse
         if parser is not None:
             value = parser(raw)
@@ -82,6 +83,7 @@ class CommandSpec:
 
 
 def build_command(name: str, description: str, handler: Callable[..., Any]) -> CommandSpec:
+    # Resolve annotations once at registration; parser and prompt share this declaration.
     hints = get_type_hints(handler, include_extras=True)
     args = []
     takes_session = False

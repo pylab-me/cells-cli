@@ -38,6 +38,7 @@ class Parser(argparse.ArgumentParser):
             (self.output if file is None else file).write(message)
 
     def exit(self, status=0, message=None):
+        # Keep argparse from terminating an embedding process; App owns exit status.
         if message:
             (self.error_output if status else self.output).write(message)
         raise ParserExitError(status)
@@ -99,6 +100,7 @@ def build_parser(
                 details.append(f"default: {a.default}")
             if a.choices:
                 details.append("choices: " + ", ".join(map(str, a.choices)))
+            # @AI: Preserve absence so lower-priority configuration remains visible.
             kwargs = {"default": argparse.SUPPRESS, "help": "; ".join(details)}
             if a.positional:
                 parser.add_argument(spec.name, nargs="?", **kwargs)

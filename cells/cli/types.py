@@ -27,6 +27,7 @@ def parse_bool(value: str | bool | int) -> bool:
 
 def parse_human_int(value: str | int | float) -> int:
     """Decimal K/M/G/T/P, binary Ki/Mi/Gi/Ti/Pi; truncate toward zero."""
+    # bool subclasses int, but a boolean is not a quantity.
     if isinstance(value, bool):
         raise ValueError("boolean is not an integer quantity")
     if isinstance(value, int):

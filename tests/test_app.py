@@ -237,3 +237,20 @@ def test_strict_env(tmp_path):
     assert parse_env_file(f) == {}
     with pytest.raises(ValueError, match="expected KEY=VALUE"):
         parse_env_file(f, strict=True)
+
+
+def test_explicit_empty_and_zero_values_win():
+    app = App("demo", config={"value": "fallback", "count": 5})
+    received = []
+
+    @app.command("show")
+    def show(
+        value: str = Argument(env="VALUE", config="value"),
+        count: int = Argument(env="COUNT", config="count"),
+    ):
+        received.append((value, count))
+
+    assert run(app, ["show"], env={"VALUE": "", "COUNT": "0"})[0] == 0
+    assert received == [("", 0)]
+    assert run(app, ["show", "--value", "", "--count", "0"])[0] == 0
+    assert received == [("", 0), ("", 0)]

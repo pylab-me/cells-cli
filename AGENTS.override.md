@@ -1,0 +1,23 @@
+# cells-cli engineering policy
+
+- Prefer conventional Python and industry names with precise observable semantics.
+  Use small domain boundaries, high cohesion and low coupling. Add a module only when
+  it owns a distinct responsibility; no speculative framework layers or empty directories.
+- App is the composition root: registration, routing and handler invocation. Command
+  declarations own conversion and validation; parser owns argv/help; resolver owns
+  parameter sources, precedence and form completion. Presentation owns line-mode I/O
+  and layout. No lower-level module may depend on App.
+- Preserve public imports and behavior unless a migration is explicitly approved.
+  Keep imports at module scope, no import-time I/O or implicit configuration mutation.
+- Comments explain WHY, ownership, invariants and non-obvious tradeoffs, not syntax.
+  Use meaningful docstrings for public APIs and selective `# @AI:` / `# @Human:`
+  markers for genuinely attributable durable decisions. Do not add boilerplate.
+- README is a short user guide; docs/README.md is the index; docs/contracts contains
+  current versionless normative contracts, and docs/adr only accepted durable decisions.
+  Do not commit drafts, roadmaps, verification ledgers, audit notes or migration diaries
+  as release documentation. Delete obsolete notes rather than moving them.
+- Keep tests behavioral: verify input, output, failure paths, source priority, navigation
+  and public contracts. Ruff owns formatting and lint; no duplicated style/inventory
+  gates. Ordinary PR CI is read-only, Linux only, using the supplied ruff.toml.
+- Use focused Conventional Commits and feature/fix/refactor/docs/ci branches.
+  Do not bump versions for routine changes or claim checks not actually run.

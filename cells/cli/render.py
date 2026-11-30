@@ -42,6 +42,7 @@ class Table:
         if not self.headers:
             return ""
         count = len(self.headers)
+        # Normalize ragged rows to the declared header width before alignment.
         rows = [self.headers, *(tuple((row + ("",) * count)[:count]) for row in self.rows)]
         widths = [max(display_width(row[i]) for row in rows) for i in range(count)]
 

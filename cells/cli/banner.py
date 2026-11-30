@@ -45,6 +45,7 @@ class Banner:
     def __post_init__(self) -> None:
         if not self.title.strip():
             raise ValueError("Banner title is required")
+        # Copy the caller's mapping so a frozen banner cannot change through an alias.
         object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
         if self.style is BannerStyle.CUSTOM and not self.artwork:
             raise ValueError("Custom banner requires artwork")
@@ -75,6 +76,7 @@ class Banner:
                         *(part for line in raw for part in wrap_text(line, width)),
                     ]
                 )
+            # Custom artwork is indivisible; fall back rather than distort its layout.
             style = BannerStyle.COMPACT
         if style is BannerStyle.COMPACT:
             lines = [part for line in raw for part in wrap_text(line, width - 2)]

@@ -92,6 +92,7 @@ def load_env_files(
         for key, value in parse_env_file(path, strict=strict).items():
             if override or key not in merged:
                 merged[key] = value
+    # Resolve file precedence before mutating the environment, if requested.
     if update_process_env:
         for key, value in merged.items():
             if override or key not in os.environ:
