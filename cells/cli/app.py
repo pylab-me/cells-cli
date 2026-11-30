@@ -147,7 +147,9 @@ class App:
 
         def action(key: str, current: Session):
             try:
-                resolved = resolve_arguments(self._commands[key], {}, sources, current, edit_existing=True)
+                resolved = resolve_arguments(
+                    self._commands[key], {}, sources, current, edit_existing=True
+                )
             except ResolutionError as exc:
                 current.print_message(str(exc), Tone.BAD)
                 return
