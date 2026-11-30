@@ -19,5 +19,9 @@ class PromptInterruptError(Exception):
         super().__init__(flow.value)
 
 
+class PromptUnavailableError(RuntimeError):
+    """Interactive input was requested in a noninteractive entry."""
+
+
 class ValidationError(ValueError):
     """A user-correctable form validation failure."""

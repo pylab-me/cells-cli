@@ -46,6 +46,39 @@ Use `Session`, `Banner`, `MenuSpec` and `Table` independently with your own argu
 Importing `cells.cli` does not load argparse or App; import App explicitly from `cells.cli.app`.
 See [examples](examples/).
 
+## Async commands
+
+The same `@app.command()` accepts synchronous and asynchronous handlers:
+
+```python
+import asyncio
+
+from cells.cli.app import App
+
+app = App("worker")
+
+
+@app.command()
+async def refresh() -> int:
+    await asyncio.sleep(0)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(app.run())
+```
+
+`App.run()` owns one lazy asyncio Runner for the entire CLI visit (including menu
+actions). Sync handlers run on the calling thread, outside the event loop.
+For embedding in an existing loop, use `await app.run_async(["refresh"])`:
+it is noninteractive, defaults to machine output and never creates or closes the
+host loop. Sync handlers and configuration file I/O are still synchronous; avoid
+blocking work in embedded handlers. Session prompts are prohibited in embedded
+and machine entries. CLI-owned interactive prompts remain synchronous, including
+when called by an async handler; the loop does not progress during those reads.
+Use asyncio TaskGroup or await tasks before returning; detached task supervision
+is not provided. Handler exceptions and external asyncio cancellation propagate.
+
 ## Behavior
 
 - Commands support scalar options, short aliases, positionals, nested paths, boolean flags,
@@ -60,7 +93,7 @@ See [examples](examples/).
   through. Every source uses the same conversion and validation.
 - Menus edit resolved values; Enter keeps the typed value. Direct commands prompt only for
   missing values on a TTY. `prompt=False` disables a field's prompt; machine mode disables
-  library prompts, banners and color. Help and version do not load configuration.
+  Session prompts, banners and color. Help and version do not load configuration.
 - `App.run()` returns 0 for successful navigation, 2 for input failures or the handler's
   integer exit code; cancellation or EOF in a direct command returns 130. Menu navigation
   remains successful. Handler failures propagate. Do not put secrets in displayed defaults.

@@ -1,5 +1,6 @@
 """One declaration generates argv, help, menu, and parameter prompts."""
 
+import asyncio
 from typing import Annotated
 
 from cells.cli import (
@@ -49,6 +50,13 @@ def start(
 @app.command("greet", description="Greet someone")
 def greet(session: Session, name: Annotated[str, Argument(positional=True)]):
     session.print_message(f"Hello, {name}.")
+
+
+@app.command("refresh", description="Demonstrate a native async handler")
+async def refresh(session: Session) -> int:
+    await asyncio.sleep(0)
+    session.print_message("Refresh completed.")
+    return 0
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ from .env import (
     load_env_files,
     parse_env_file,
 )
-from .errors import PromptFlow, PromptInterruptError, ValidationError
+from .errors import PromptFlow, PromptInterruptError, PromptUnavailableError, ValidationError
 from .menu import MenuChoice, MenuItem, MenuSpec
 from .render import KvRow, Table, kv, render_kv_rows, render_status, render_yes_no
 from .session import Session, run_action
@@ -30,6 +30,7 @@ __all__ = [
     "Tone",
     "PromptFlow",
     "PromptInterruptError",
+    "PromptUnavailableError",
     "ValidationError",
     "MenuChoice",
     "MenuItem",

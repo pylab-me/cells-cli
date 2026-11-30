@@ -2,12 +2,13 @@
 
 import os
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from typing import TextIO
 
 from . import menu, prompt, render
 from .banner import Banner, BannerPolicy, BannerStyle, EntryMode
-from .errors import CANCELLED_EXIT_CODE, PromptFlow, PromptInterruptError
+from .errors import CANCELLED_EXIT_CODE, PromptFlow, PromptInterruptError, PromptUnavailableError
 from .menu import MenuChoice, MenuSpec
 from .style import ColorChoice, Tone, paint
 from .text import strip_ansi
@@ -31,6 +32,7 @@ class Session:
         self.banner, self.banner_policy = banner, banner_policy
         self.width = width
         self._banner_shown = False
+        self._prompts_enabled = True
 
     @classmethod
     def stdio(cls, **kwargs) -> "Session":
@@ -38,7 +40,21 @@ class Session:
 
     @property
     def interactive(self) -> bool:
-        return self.input.isatty() and self.output.isatty()
+        return self._prompts_enabled and self.input.isatty() and self.output.isatty()
+
+    @contextmanager
+    def without_prompts(self) -> Iterator[None]:
+        """Temporarily prohibit Session reads; restore the caller's policy on exit."""
+        previous = self._prompts_enabled
+        self._prompts_enabled = False
+        try:
+            yield
+        finally:
+            self._prompts_enabled = previous
+
+    def _require_prompt(self) -> None:
+        if not self._prompts_enabled:
+            raise PromptUnavailableError("interactive input is disabled for this entry")
 
     @property
     def color_enabled(self) -> bool:
@@ -79,17 +95,21 @@ class Session:
         return True
 
     def ask_text(self, label: str, default: str | None = None) -> str:
+        self._require_prompt()
         return prompt.ask_text(self.input, self.output, label, default)
 
     def ask_yes_no(self, label: str, default_yes: bool = False) -> bool:
+        self._require_prompt()
         return prompt.ask_yes_no(self.input, self.output, label, default_yes)
 
     def select_one(self, label: str, items: Sequence[str]) -> str:
+        self._require_prompt()
         return prompt.select_one(self.input, self.output, label, items)
 
     def ask_parsed[T](
         self, label: str, parse: Callable[[str], T], *, default: str | None = None
     ) -> T:
+        self._require_prompt()
         return prompt.ask_parsed(self.input, self.output, label, parse, default=default)
 
     def print_message(self, text: str, tone: Tone = Tone.INFO) -> None:
@@ -112,6 +132,7 @@ class Session:
 
     def run_menu(self, spec: MenuSpec) -> MenuChoice:
         """Read one menu choice, without invoking a command handler."""
+        self._require_prompt()
         return menu.run_menu(spec, self.input, self.output, color=self.color_enabled)
 
     def run_menu_loop(self, spec: MenuSpec, action: Callable[[str, "Session"], None]) -> PromptFlow:

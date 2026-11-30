@@ -1,18 +1,23 @@
 """Optional command application layer over the standalone presentation API."""
 
+import asyncio
+import inspect
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
 
 from .banner import Banner, BannerPolicy, EntryMode
 from .command import CommandSpec, build_command
-from .errors import CANCELLED_EXIT_CODE, PromptInterruptError
+from .errors import CANCELLED_EXIT_CODE, PromptInterruptError, PromptUnavailableError
 from .menu import MenuItem, MenuSpec
 from .parser import ParserExitError, build_parser
 from .resolver import (
     DEFAULT_SOURCE_ORDER,
+    ArgumentSources,
     ResolutionError,
     load_argument_sources,
     resolve_arguments,
@@ -20,6 +25,27 @@ from .resolver import (
 )
 from .session import Session
 from .style import ColorChoice, Tone
+
+
+@dataclass(slots=True)
+class _Invocation:
+    command: CommandSpec | None
+    values: dict[str, Any]
+    sources: ArgumentSources
+    prog: str
+
+
+async def _await_result(result: Any) -> Any:
+    # Runner.run in Python 3.13 requires a coroutine, not an arbitrary awaitable.
+    return await result
+
+
+def _exit_code(result: Any) -> int:
+    if result is None:
+        return 0
+    if type(result) is int:
+        return result
+    raise TypeError("command handler must return None or an integer exit code")
 
 
 class App:
@@ -70,36 +96,24 @@ class App:
 
         return register
 
-    def _invoke_handler(
-        self, command: CommandSpec, values: dict[str, Any], session: Session
-    ) -> int:
+    def _call_handler(self, command: CommandSpec, values: dict[str, Any], session: Session) -> Any:
         if command.takes_session:
             values["session"] = session
-        # @Human: Handler exceptions are not parser failures; preserve application semantics.
-        result = command.handler(**values)
-        if result is None:
-            return 0
-        if type(result) is int:
-            return result
-        raise TypeError("command handler must return None or an integer exit code")
+        # Handler exceptions are not parser failures; preserve application semantics.
+        return command.handler(**values)
 
-    def run(
+    def _prepare(
         self,
-        argv: Sequence[str] | None = None,
+        argv: Sequence[str] | None,
+        session: Session,
+        environ: Mapping[str, str] | None,
+        error_output: TextIO,
         *,
-        session: Session | None = None,
-        environ: Mapping[str, str] | None = None,
-        error_output: TextIO | None = None,
-        machine: bool = False,
-    ) -> int:
-        """Run one CLI entry; handler failures propagate to the caller."""
+        machine: bool,
+    ) -> _Invocation | int:
         argv = list(sys.argv[1:] if argv is None else argv)
-        session = (
-            session
-            if session is not None
-            else Session.stdio(banner=self.banner, banner_policy=self.banner_policy)
-        )
-        error_output = sys.stderr if error_output is None else error_output
+        if machine:
+            session.color_choice = ColorChoice.NEVER
         parser = build_parser(
             self.name,
             self.description,
@@ -115,17 +129,15 @@ class App:
         active = values.pop("_active_parser")
         key = values.pop("_command", None)
         if "color" in values:
-            session.color_choice = ColorChoice(values.pop("color"))
-        if machine:
-            session.color_choice = ColorChoice.NEVER
-        if key is None and (
-            active is not parser or not session.interactive or machine or not self._commands
-        ):
+            choice = ColorChoice(values.pop("color"))
+            if not machine:
+                session.color_choice = choice
+        if key is None and (active is not parser or not session.interactive or not self._commands):
             if active is parser and not machine:
                 session.show_banner(mode=EntryMode.FALLBACK_HELP)
             active.print_help()
             return 0
-        # @AI: Help and version must remain usable even with broken configuration files.
+        # Help and version remain usable even with broken configuration files.
         try:
             sources = load_argument_sources(
                 self.env_files, self.config, environ, source_order=self.source_order
@@ -133,56 +145,139 @@ class App:
         except (OSError, ValueError) as exc:
             error_output.write(f"{self.name}: configuration error: {exc}\n")
             return 2
-        if key is not None:
-            try:
-                # Machine output must not prompt even if its streams happen to be TTYs.
-                resolved = resolve_arguments(
-                    self._commands[key],
-                    values,
-                    sources,
-                    session,
-                    edit_existing=False,
-                    allow_prompt=not machine,
-                    source_order=self.source_order,
-                )
-            except ResolutionError as exc:
-                error_output.write(f"{active.prog}: error: {exc}\n")
-                return 2
-            except PromptInterruptError:
-                # Direct commands must not report an aborted operation as success.
-                return CANCELLED_EXIT_CODE
-            session.show_banner(mode=EntryMode.MACHINE if machine else EntryMode.DIRECT)
-            try:
-                return self._invoke_handler(self._commands[key], resolved, session)
-            except PromptInterruptError:
-                # Direct commands must not report an aborted operation as success.
-                return CANCELLED_EXIT_CODE
-        session.show_banner(mode=EntryMode.INTERACTIVE)
-        menu = MenuSpec(
-            self.name,
-            tuple(
-                MenuItem(str(i), c.name, c.name, c.description)
-                for i, c in enumerate(self._commands.values(), 1)
-            ),
-            q_label="exit",
+        return _Invocation(self._commands.get(key), values, sources, active.prog)
+
+    def _resolve_direct(
+        self, invocation: _Invocation, session: Session, error_output: TextIO, *, machine: bool
+    ) -> dict[str, Any] | int:
+        assert invocation.command is not None
+        try:
+            resolved = resolve_arguments(
+                invocation.command,
+                invocation.values,
+                invocation.sources,
+                session,
+                edit_existing=False,
+                source_order=self.source_order,
+            )
+        except ResolutionError as exc:
+            error_output.write(f"{invocation.prog}: error: {exc}\n")
+            return 2
+        except PromptInterruptError:
+            return CANCELLED_EXIT_CODE
+        session.show_banner(mode=EntryMode.MACHINE if machine else EntryMode.DIRECT)
+        return resolved
+
+    def run(
+        self,
+        argv: Sequence[str] | None = None,
+        *,
+        session: Session | None = None,
+        environ: Mapping[str, str] | None = None,
+        error_output: TextIO | None = None,
+        machine: bool = False,
+    ) -> int:
+        """Run sync or async commands at a CLI-owned entry point."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            pass
+        else:
+            raise RuntimeError("App.run() cannot run inside an event loop; await App.run_async()")
+        session = (
+            session
+            if session is not None
+            else Session.stdio(banner=self.banner, banner_policy=self.banner_policy)
         )
+        error_output = sys.stderr if error_output is None else error_output
+        # @AI: One lazy Runner owns the entire CLI visit. Sync handlers remain on the
+        # calling thread outside the event loop; async menu actions reuse one loop.
+        with asyncio.Runner() as runner, session.without_prompts() if machine else nullcontext():
+            invocation = self._prepare(argv, session, environ, error_output, machine=machine)
+            if isinstance(invocation, int):
+                return invocation
 
-        def action(key: str, current: Session):
+            def invoke(command: CommandSpec, values: dict[str, Any]) -> int:
+                result = self._call_handler(command, values, session)
+                if inspect.isawaitable(result):
+                    result = runner.run(_await_result(result))
+                return _exit_code(result)
+
+            if invocation.command is not None:
+                resolved = self._resolve_direct(invocation, session, error_output, machine=machine)
+                if isinstance(resolved, int):
+                    return resolved
+                try:
+                    return invoke(invocation.command, resolved)
+                except PromptInterruptError:
+                    return CANCELLED_EXIT_CODE
+                except PromptUnavailableError as exc:
+                    error_output.write(f"{invocation.prog}: error: {exc}\n")
+                    return 2
+
+            session.show_banner(mode=EntryMode.INTERACTIVE)
+            menu = MenuSpec(
+                self.name,
+                tuple(
+                    MenuItem(str(i), c.name, c.name, c.description)
+                    for i, c in enumerate(self._commands.values(), 1)
+                ),
+                q_label="exit",
+            )
+
+            def action(key: str, current: Session):
+                try:
+                    resolved = resolve_arguments(
+                        self._commands[key],
+                        {},
+                        invocation.sources,
+                        current,
+                        edit_existing=True,
+                        source_order=self.source_order,
+                    )
+                except ResolutionError as exc:
+                    current.print_message(str(exc), Tone.BAD)
+                    return
+                code = invoke(self._commands[key], resolved)
+                if code:
+                    current.print_message(f"Command exited with status {code}.", Tone.WARN)
+
+            session.run_menu_loop(menu, action)
+            return 0
+
+    async def run_async(
+        self,
+        argv: Sequence[str] | None = None,
+        *,
+        session: Session | None = None,
+        environ: Mapping[str, str] | None = None,
+        error_output: TextIO | None = None,
+        machine: bool = True,
+    ) -> int:
+        """Run a noninteractive command in the caller's existing event loop."""
+        session = (
+            session
+            if session is not None
+            else Session.stdio(banner=self.banner, banner_policy=self.banner_policy)
+        )
+        error_output = sys.stderr if error_output is None else error_output
+        # @AI: Never move terminal reads to an uncancellable worker thread or block
+        # a host loop on an interactive menu. The caller owns the loop and its tasks.
+        with session.without_prompts():
+            invocation = self._prepare(argv, session, environ, error_output, machine=machine)
+            if isinstance(invocation, int):
+                return invocation
+            assert invocation.command is not None
+            resolved = self._resolve_direct(invocation, session, error_output, machine=machine)
+            if isinstance(resolved, int):
+                return resolved
             try:
-                resolved = resolve_arguments(
-                    self._commands[key],
-                    {},
-                    sources,
-                    current,
-                    edit_existing=True,
-                    source_order=self.source_order,
-                )
-            except ResolutionError as exc:
-                current.print_message(str(exc), Tone.BAD)
-                return
-            code = self._invoke_handler(self._commands[key], resolved, current)
-            if code:
-                current.print_message(f"Command exited with status {code}.", Tone.WARN)
-
-        session.run_menu_loop(menu, action)
-        return 0
+                result = self._call_handler(invocation.command, resolved, session)
+                if inspect.isawaitable(result):
+                    result = await result
+                return _exit_code(result)
+            except PromptInterruptError:
+                return CANCELLED_EXIT_CODE
+            except PromptUnavailableError as exc:
+                error_output.write(f"{invocation.prog}: error: {exc}\n")
+                return 2

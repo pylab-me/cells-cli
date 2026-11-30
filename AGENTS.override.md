@@ -12,6 +12,8 @@
   stays first and declared defaults last; intermediate sources are ordered by the application. Presentation owns line-mode I/O
   and layout. No lower-level module may depend on App. Importing cells.cli must not
   load the application or argparse adapter; use cells.cli.app explicitly.
+  App owns CLI asyncio Runner lifetime; embedded run_async uses the caller's loop.
+  Do not wrap handlers at registration, start a loop per command, or hide cancellation.
 - Preserve public imports and behavior unless a migration is explicitly approved.
   Keep imports at module scope, no import-time I/O or implicit configuration mutation.
 - Comments explain WHY, ownership, invariants and non-obvious tradeoffs, not syntax.
