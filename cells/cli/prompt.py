@@ -31,7 +31,9 @@ def read_prompt_input(input: TextIO, output: TextIO, prompt: str) -> str:
 
 def ask_text(input: TextIO, output: TextIO, label: str, default: str | None = None) -> str:
     while True:
-        value = read_prompt_input(input, output, f"{label} [{default}]: " if default else f"{label}: ")
+        value = read_prompt_input(
+            input, output, f"{label} [{default}]: " if default else f"{label}: "
+        )
         if value:
             return value
         if default is not None:
