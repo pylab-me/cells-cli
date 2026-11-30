@@ -12,6 +12,8 @@ class PromptFlow(StrEnum):
 
 
 class PromptInterruptError(Exception):
+    """Navigation control signal, not a business failure."""
+
     def __init__(self, flow: PromptFlow):
         self.flow = flow
         super().__init__(flow.value)

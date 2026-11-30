@@ -49,6 +49,7 @@ def load_env_file(
     update_process_env: bool = True,
     strict: bool = False,
 ) -> dict[str, str]:
+    """Parse one dotenv file and optionally update the process environment."""
     result = parse_env_file(path, strict=strict)
     if update_process_env:
         for key, value in result.items():
@@ -80,6 +81,7 @@ def load_env_files(
     update_process_env: bool = True,
     strict: bool = False,
 ) -> dict[str, str]:
+    """Discover and load dotenv files below root in deterministic path order."""
     merged = {}
     for path in find_env_files(root, patterns=patterns, recursive=recursive):
         for key, value in parse_env_file(path, strict=strict).items():

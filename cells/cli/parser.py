@@ -106,7 +106,7 @@ def build_parser(
             if a.positional:
                 parser.add_argument(spec.name, nargs="?", **kwargs)
             else:
-                flags = [spec.flag] + ([a.short] if a.short else [])
+                flags = [spec.cli_name] + ([a.short] if a.short else [])
                 if spec.annotation is bool:
                     kwargs["action"] = argparse.BooleanOptionalAction
                 parser.add_argument(*flags, dest=spec.name, **kwargs)

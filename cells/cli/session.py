@@ -41,7 +41,7 @@ class Session:
         return self.input.isatty() and self.output.isatty()
 
     @property
-    def color(self) -> bool:
+    def color_enabled(self) -> bool:
         return self.color_choice.resolve(self.output)
 
     def terminal_width(self) -> int:
@@ -68,7 +68,7 @@ class Session:
         plain = mode is EntryMode.FALLBACK_HELP or not self.output.isatty()
         self.output.write(
             self.banner.render(
-                color=self.color and not plain,
+                color=self.color_enabled and not plain,
                 width=self.terminal_width(),
                 style=BannerStyle.PLAIN if plain else None,
             )
@@ -93,26 +93,26 @@ class Session:
         return prompt.ask_parsed(self.input, self.output, label, parse, default=default)
 
     def print_message(self, text: str, tone: Tone = Tone.INFO) -> None:
-        color = self.color
+        color = self.color_enabled
         self.output.write(paint(text if color else strip_ansi(text), tone, color=color) + "\n")
 
     def print_section(self, title: str, detail: Sequence[str] = ()) -> None:
-        self.output.write(render.render_section(title, detail, color=self.color) + "\n")
+        self.output.write(render.render_section(title, detail, color=self.color_enabled) + "\n")
 
     def print_table(self, table: render.Table) -> None:
         if not table.is_empty():
-            self.output.write(table.render(color=self.color) + "\n")
+            self.output.write(table.render(color=self.color_enabled) + "\n")
 
     def print_kv_rows(self, rows: Sequence[render.KvRow]) -> None:
         if rows:
-            self.output.write(render.render_kv_rows(rows, color=self.color) + "\n")
+            self.output.write(render.render_kv_rows(rows, color=self.color_enabled) + "\n")
 
     def render_status(self, text: str, mapping: Mapping[str, Tone] | None = None) -> str:
-        return render.render_status(text, mapping, color=self.color)
+        return render.render_status(text, mapping, color=self.color_enabled)
 
     def run_menu(self, spec: MenuSpec) -> MenuChoice:
         """Read one menu choice, without invoking a command handler."""
-        return menu.run_menu(spec, self.input, self.output, color=self.color)
+        return menu.run_menu(spec, self.input, self.output, color=self.color_enabled)
 
     def run_menu_loop(self, spec: MenuSpec, action: Callable[[str, "Session"], None]) -> PromptFlow:
         """Dispatch menu selections until the user navigates out of the menu."""

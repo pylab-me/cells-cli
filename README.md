@@ -41,6 +41,8 @@ The same handler receives typed values in both modes. Explicit env files and TOM
 configuration are optional; the application never implicitly scans or mutates the environment.
 
 Use `Session`, `Banner`, `MenuSpec` and `Table` independently with your own argument parser.
+`run_menu()` reads a single choice; `run_menu_loop()` dispatches until navigation exits.
+`run_action()` returns the shell status for a standalone callback.
 Importing `cells.cli` does not load argparse or App; import App explicitly from `cells.cli.app`.
 See [examples](examples/).
 
@@ -70,7 +72,9 @@ not shell evaluation or interpolation. App uses strict parsing without mutating 
 environment; standalone load helpers may mutate it unless `update_process_env=False`.
 `parse_human_int` supports decimal K/M/G/T/P and binary Ki/Mi/Gi/Ti/Pi with exact
 string arithmetic; fractional values truncate toward zero. `format_human_int` is
-approximate display, not serialization.
+approximate display, not serialization. `parse_human_int_or_default` returns a fallback on
+invalid or missing input; `is_env_true` is a lenient environment predicate, unlike strict
+`parse_bool`.
 
 ## Development
 

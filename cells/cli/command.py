@@ -39,8 +39,9 @@ class ArgumentSpec:
     argument: Argument
 
     @property
-    def flag(self) -> str:
-        return "--" + self.name.replace("_", "-")
+    def cli_name(self) -> str:
+        """Return the positional name or long option spelling used in CLI diagnostics."""
+        return self.name if self.argument.positional else "--" + self.name.replace("_", "-")
 
     @property
     def label(self) -> str:

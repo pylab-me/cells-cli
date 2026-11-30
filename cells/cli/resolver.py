@@ -114,7 +114,7 @@ def resolve_arguments(
                 value = spec.convert(raw)
             except (TypeError, ValueError) as exc:
                 # @AI: Invalid higher-priority configuration cannot silently fall through.
-                raise ResolutionError(f"{spec.flag} ({source}): {exc}") from exc
+                raise ResolutionError(f"{spec.cli_name} ({source}): {exc}") from exc
         if (
             allow_prompt
             and spec.argument.prompt
@@ -124,7 +124,7 @@ def resolve_arguments(
             value = _prompt_argument(spec, value, session)
         if value is MISSING:
             raise ResolutionError(
-                f"missing required argument {spec.name if spec.argument.positional else spec.flag}"
+                f"missing required argument {spec.cli_name}"
             )
         result[spec.name] = value
     return result

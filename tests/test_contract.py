@@ -3,6 +3,8 @@ from io import StringIO
 import pytest
 
 from cells.cli import (
+    Argument,
+    ArgumentSpec,
     Banner,
     BannerPolicy,
     BannerStyle,
@@ -164,14 +166,14 @@ def test_color_policy(monkeypatch):
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.delenv("CLICOLOR_FORCE", raising=False)
     monkeypatch.setenv("TERM", "xterm")
-    assert session(tty=True).color
-    assert not session().color
+    assert session(tty=True).color_enabled
+    assert not session().color_enabled
     monkeypatch.setenv("CLICOLOR_FORCE", "1")
-    assert session().color
+    assert session().color_enabled
     monkeypatch.setenv("NO_COLOR", "")
-    assert not session(tty=True).color
-    assert session(color=ColorChoice.ALWAYS).color
-    assert not session(color=ColorChoice.NEVER).color
+    assert not session(tty=True).color_enabled
+    assert session(color=ColorChoice.ALWAYS).color_enabled
+    assert not session(color=ColorChoice.NEVER).color_enabled
 
 
 @pytest.mark.parametrize("style", list(BannerStyle))
@@ -219,7 +221,12 @@ def test_emoji_layout_preserves_graphemes(glyph):
     assert wrap_text(glyph + "中", 2) == [glyph, "中"]
 
 
-def test_finish_session_status():
+def test_run_action_status():
     s = session("q\n")
     assert run_action(lambda: s.ask_text("Name")) == 130
     assert run_action(lambda: None) == 0
+
+
+def test_argument_cli_name():
+    assert ArgumentSpec("server_port", int, Argument()).cli_name == "--server-port"
+    assert ArgumentSpec("server_port", int, Argument(positional=True)).cli_name == "server_port"
