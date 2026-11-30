@@ -56,8 +56,11 @@ truthy-membership behavior.
   propagate.
 - Layout measures terminal cells rather than code points, strips supported ANSI sequences
   for width and uses grapheme boundaries. Wrapping and truncation return plain text;
-  style after layout. Actual terminal Unicode width can differ. Sanitize untrusted control
-  characters before rendering.
+  style after layout. Width uses stdlib Unicode categories and East Asian Width, plus
+  common emoji cluster rules; ambiguous characters are narrow, combining marks and
+  controls are zero-width. This is a terminal-cell estimate, not a universal terminal
+  rendering guarantee (complex scripts and fonts may differ). Sanitize untrusted
+  control characters before rendering.
 - Color AUTO checks NO_COLOR, CLICOLOR_FORCE, then the actual output TTY and TERM.
   ALWAYS and NEVER override the environment.
 
@@ -74,5 +77,5 @@ layout.
 ## Package
 
 Distribution `cells-cli`, namespace `cells.cli`, version in `cells/cli/version.py`.
-No top-level `cells/__init__.py`. Python 3.13+; runtime dependencies are wcwidth and regex.
+No top-level `cells/__init__.py`. Python 3.13+; the sole runtime dependency is regex, for Unicode grapheme boundaries and emoji properties.
 Rust parity, real-terminal smoke and Windows/macOS verification are not implied by Linux CI.

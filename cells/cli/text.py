@@ -1,14 +1,16 @@
 """Terminal cell geometry. Layout operations return unstyled text."""
 
 import re
+import unicodedata
 import regex
-from wcwidth import wcswidth, wcwidth
 
 # Strip CSI, OSC (including hyperlinks), DCS/SOS/PM/APC and simple ESC codes.
 _ANSI = re.compile(
     r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_X][^\x1b]*\x1b\\|\x1b[ -/]*[@-Z\\-_]"
 )
 _GRAPHEME = regex.compile(r"\X")
+_EMOJI_PRESENTATION = regex.compile(r"\p{Emoji_Presentation}")
+_EMOJI = regex.compile(r"\p{Emoji}")
 
 
 def strip_ansi(value: str) -> str:
@@ -19,14 +21,37 @@ def graphemes(value: str) -> list[str]:
     return _GRAPHEME.findall(value)
 
 
-def _cell_width(value: str) -> int:
-    # wcswidth handles multi-codepoint emoji; controls have no visible cells.
-    width = wcswidth(value)
-    return width if width >= 0 else sum(max(0, wcwidth(ch)) for ch in value)
+def _character_width(character: str) -> int:
+    category = unicodedata.category(character)
+    if category.startswith("M") or category in ("Cc", "Cf", "Cs", "Zl", "Zp"):
+        return 0
+    codepoint = ord(character)
+    # Hangul medial and trailing Jamo join the leading consonant's cell.
+    if 0x1160 <= codepoint <= 0x11FF or 0xD7B0 <= codepoint <= 0xD7FF:
+        return 0
+    if category == "Cn":
+        return 1
+    return 2 if unicodedata.east_asian_width(character) in ("W", "F") else 1
+
+
+def _cell_width(grapheme: str) -> int:
+    # @AI: A joined emoji, flag or keycap is typically one two-cell glyph.
+    # East Asian Width alone cannot describe these multi-codepoint sequences.
+    if "\ufe0e" not in grapheme and (
+        _EMOJI_PRESENTATION.search(grapheme)
+        or ("\ufe0f" in grapheme and _EMOJI.search(grapheme))
+        or (grapheme.endswith("\u20e3") and grapheme[0] in "#*0123456789")
+    ):
+        return 2
+    return sum(map(_character_width, grapheme))
 
 
 def display_width(value: str) -> int:
-    return _cell_width(strip_ansi(value))
+    """Estimate terminal cells using Unicode properties and intact grapheme clusters."""
+    plain = strip_ansi(value)
+    if plain.isascii():
+        return sum(" " <= character <= "~" for character in plain)
+    return sum(map(_cell_width, graphemes(plain)))
 
 
 def pad_to_width(value: str, width: int) -> str:

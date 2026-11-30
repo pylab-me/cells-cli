@@ -52,7 +52,7 @@ python -m pytest -q
 ```
 
 CI runs read-only Ruff checks before Linux tests (Python 3.13/3.14) and wheel construction.
-Runtime dependencies: `wcwidth` and `regex`.
+Runtime dependency: `regex` (Unicode grapheme segmentation and emoji properties).
 
 Inspired by [Rust cli-kit](https://github.com/pylab-me/cli-kit); Python-specific extensions
 are not a claim of cross-language parity.

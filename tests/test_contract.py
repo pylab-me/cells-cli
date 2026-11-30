@@ -116,6 +116,17 @@ def test_handler_failure_propagates():
     "value,width",
     [
         ("服务器", 6),
+        ("ＡＢＣ", 6),
+        ("A·Ω", 3),
+        ("a\tb\n", 2),
+        ("e\u0301\u0327", 1),
+        ("\u1100\u1161\u11a8", 2),
+        ("🇭🇰", 2),
+        ("👍🏽", 2),
+        ("✈\ufe0f", 2),
+        ("✈\ufe0e", 1),
+        ("1\ufe0f\u20e3", 2),
+        ("A👩‍💻中", 5),
         ("e\u0301", 1),
         ("👨‍👩‍👧‍👦", 2),
         ("\x1b[32mOK\x1b[0m", 2),
@@ -202,3 +213,9 @@ def test_banner_pipe_and_policy():
 
 def test_prompt_interrupt_legacy_alias():
     assert PromptInterrupt is PromptInterruptError
+
+
+@pytest.mark.parametrize("glyph", ["🇭🇰", "👍🏽", "✈️", "1️⃣", "👩‍💻"])
+def test_emoji_layout_preserves_graphemes(glyph):
+    assert truncate_middle(glyph + "abc", 2) == glyph
+    assert wrap_text(glyph + "中", 2) == [glyph, "中"]
