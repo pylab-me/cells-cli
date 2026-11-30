@@ -1,5 +1,7 @@
 from io import StringIO
+
 import pytest
+
 from cells.cli import (
     Banner,
     BannerPolicy,
@@ -15,6 +17,7 @@ from cells.cli import (
     Table,
     Tone,
     display_width,
+    finish_session,
     kv,
     render_kv_rows,
     strip_ansi,
@@ -219,3 +222,9 @@ def test_prompt_interrupt_legacy_alias():
 def test_emoji_layout_preserves_graphemes(glyph):
     assert truncate_middle(glyph + "abc", 2) == glyph
     assert wrap_text(glyph + "中", 2) == [glyph, "中"]
+
+
+def test_finish_session_status():
+    s = session("q\n")
+    assert finish_session(lambda: s.ask_text("Name")) == 130
+    assert finish_session(lambda: None) == 0

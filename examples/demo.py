@@ -2,6 +2,7 @@
 
 import argparse
 from dataclasses import dataclass
+
 from cells.cli import (
     Banner,
     BannerStyle,

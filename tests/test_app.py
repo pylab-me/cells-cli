@@ -1,23 +1,25 @@
+import os
 from io import StringIO
 from pathlib import Path
 from typing import Annotated
-import os
+
 import pytest
+
 from cells.cli import (
     Argument,
-    Session,
     Banner,
     ColorChoice,
-    parse_bool,
-    parse_human_int,
+    Session,
+    find_env_files,
     format_human_int,
-    parse_env_file,
+    get_env,
+    get_env_bool,
+    is_env_true,
     load_env_file,
     load_env_files,
-    find_env_files,
-    get_env,
-    is_env_true,
-    get_env_bool,
+    parse_bool,
+    parse_env_file,
+    parse_human_int,
     safe_env_int,
 )
 from cells.cli.app import App
