@@ -7,8 +7,9 @@
   environment lookup and command execution. Do not retain aliases without a real
   compatibility obligation.
 - App is the composition root: registration, routing and handler invocation. Command
-  declarations own conversion and validation; parser owns argv/help; resolver owns
-  parameter sources, precedence and form completion. Presentation owns line-mode I/O
+  declarations own conversion and validation; parser owns argv/help. App declares the
+  deployment source order once; resolver applies it and owns form completion. Explicit CLI
+  stays first and declared defaults last; intermediate sources are ordered by the application. Presentation owns line-mode I/O
   and layout. No lower-level module may depend on App. Importing cells.cli must not
   load the application or argparse adapter; use cells.cli.app explicitly.
 - Preserve public imports and behavior unless a migration is explicitly approved.

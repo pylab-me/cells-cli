@@ -51,9 +51,13 @@ See [examples](examples/).
 - Commands support scalar options, short aliases, positionals, nested paths, boolean flags,
   choices and custom converters/validators. Repeated or collection arguments, password
   masking, shell completion and built-in JSON output are not provided.
-- Value precedence: argv > process environment > explicitly listed dotenv files (last wins)
-  > TOML or mapping > default. Empty, false and zero are present values. Invalid winning
-  values fail rather than falling through. Every source uses the same conversion and validation.
+- Default source order: CLI > process environment > explicitly listed dotenv files (last wins)
+  > TOML or mapping > default. Declare deployment policy once with
+  `App("pokaemon", source_order=("cli", "env", "config", "default"))` to disable dotenv.
+  CLI must remain first and default last; env, dotenv and config may be reordered or omitted.
+  Omitted sources are not loaded. Unknown or duplicate sources fail at initialization.
+  Empty, false and zero are present values. Invalid winning values fail rather than falling
+  through. Every source uses the same conversion and validation.
 - Menus edit resolved values; Enter keeps the typed value. Direct commands prompt only for
   missing values on a TTY. `prompt=False` disables a field's prompt; machine mode disables
   library prompts, banners and color. Help and version do not load configuration.

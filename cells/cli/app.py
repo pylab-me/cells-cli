@@ -11,7 +11,13 @@ from .command import CommandSpec, build_command
 from .errors import CANCELLED_EXIT_CODE, PromptInterruptError
 from .menu import MenuItem, MenuSpec
 from .parser import ParserExitError, build_parser
-from .resolver import ResolutionError, load_argument_sources, resolve_arguments
+from .resolver import (
+    DEFAULT_SOURCE_ORDER,
+    ResolutionError,
+    load_argument_sources,
+    resolve_arguments,
+    validate_source_order,
+)
 from .session import Session
 from .style import ColorChoice, Tone
 
@@ -27,11 +33,19 @@ class App:
         banner_policy: BannerPolicy = BannerPolicy.AUTO,
         env_files: Sequence[str | Path] = (),
         config: Mapping[str, Any] | str | Path | None = None,
+        source_order: tuple[str, ...] = DEFAULT_SOURCE_ORDER,
     ):
         self.name, self.version, self.description = name, version, description
         self.banner, self.banner_policy = banner, banner_policy
         self.env_files, self.config = tuple(env_files), config
+        # @Human: Deployment precedence belongs to the application, not individual arguments.
+        self._source_order = validate_source_order(source_order)
         self._commands: dict[str, CommandSpec] = {}
+
+    @property
+    def source_order(self) -> tuple[str, ...]:
+        """Configured source precedence, from highest to lowest."""
+        return self._source_order
 
     def command(self, name: str | None = None, *, description: str = ""):
         """Register one handler for both argv dispatch and interactive navigation."""
@@ -113,7 +127,9 @@ class App:
             return 0
         # @AI: Help and version must remain usable even with broken configuration files.
         try:
-            sources = load_argument_sources(self.env_files, self.config, environ)
+            sources = load_argument_sources(
+                self.env_files, self.config, environ, source_order=self.source_order
+            )
         except (OSError, ValueError) as exc:
             error_output.write(f"{self.name}: configuration error: {exc}\n")
             return 2
@@ -127,6 +143,7 @@ class App:
                     session,
                     edit_existing=False,
                     allow_prompt=not machine,
+                    source_order=self.source_order,
                 )
             except ResolutionError as exc:
                 error_output.write(f"{active.prog}: error: {exc}\n")
@@ -153,7 +170,12 @@ class App:
         def action(key: str, current: Session):
             try:
                 resolved = resolve_arguments(
-                    self._commands[key], {}, sources, current, edit_existing=True
+                    self._commands[key],
+                    {},
+                    sources,
+                    current,
+                    edit_existing=True,
+                    source_order=self.source_order,
                 )
             except ResolutionError as exc:
                 current.print_message(str(exc), Tone.BAD)

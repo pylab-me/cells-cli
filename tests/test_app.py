@@ -293,3 +293,81 @@ def test_environment_predicate_and_strict_converter(monkeypatch):
         parse_bool("typo")
     assert parse_human_int_or_default(None, 9) == 9
     assert parse_human_int_or_default(0, 9) == 0
+
+
+@pytest.mark.parametrize(
+    "source_order,expected",
+    [
+        (("cli", "env", "dotenv", "config", "default"), (1024, True)),
+        (("cli", "config", "dotenv", "env", "default"), (3072, False)),
+        (("cli", "dotenv", "env", "config", "default"), (5120, False)),
+        (("cli", "env", "config", "default"), (1024, True)),
+        (("cli", "config", "default"), (3072, False)),
+        (("cli", "default"), (65536, False)),
+    ],
+)
+def test_source_order(tmp_path, source_order, expected):
+    dotenv = tmp_path / "app.env"
+    dotenv.write_text("LIMIT=5Ki\nDEBUG=disabled\n")
+    config = tmp_path / "app.toml"
+    config.write_text('[server]\nlimit="3Ki"\n')
+    app, values = app_fixture(env_files=[dotenv], config=config, source_order=source_order)
+    env = {"LIMIT": "1Ki", "DEBUG": "enabled"}
+    assert run(app, ["server", "start"], env=env)[0] == 0
+    assert values[-1] == expected
+    assert run(app, [], env=env, tty=True, text="1\n\n\nq\n")[0] == 0
+    assert values[-1] == expected
+    assert run(app, ["server", "start", "-l", "2Ki", "--no-debug"], env=env)[0] == 0
+    assert values[-1] == (2048, False)
+
+
+def test_excluded_sources_are_not_loaded(tmp_path):
+    app, values = app_fixture(
+        env_files=[tmp_path / "missing.env"],
+        config={"server": {"limit": "3Ki"}},
+        source_order=("cli", "env", "config", "default"),
+    )
+    assert run(app, ["server", "start"])[0] == 0
+    assert values[-1] == (3072, False)
+    assert run(app, ["server", "start"], env={"LIMIT": "1Ki"})[0] == 0
+    assert values[-1] == (1024, False)
+    app, values = app_fixture(
+        config=tmp_path / "missing.toml", source_order=("cli", "env", "default")
+    )
+    assert run(app, ["server", "start"])[0] == 0
+    assert values[-1] == (65536, False)
+
+
+def test_custom_order_invalid_winner(tmp_path):
+    dotenv = tmp_path / "app.env"
+    dotenv.write_text("LIMIT=typo\n")
+    app, values = app_fixture(
+        env_files=[dotenv],
+        config={"server": {"limit": "3Ki"}},
+        source_order=("cli", "dotenv", "config", "env", "default"),
+    )
+    code, _, err = run(app, ["server", "start"], env={"LIMIT": "1Ki"})
+    assert code == 2 and "(env file)" in err and not values
+    assert run(app, ["server", "start", "-l", "2Ki"], env={"LIMIT": "1Ki"})[0] == 0
+    assert values[-1] == (2048, False)
+
+
+@pytest.mark.parametrize(
+    "source_order",
+    [
+        (),
+        ("env", "cli", "default"),
+        ("cli", "default", "env"),
+        ("cli", "env", "env", "default"),
+        ("cli", "unknown", "default"),
+        ("cli", "default", "default"),
+    ],
+)
+def test_invalid_source_order(source_order):
+    with pytest.raises(ValueError, match="source_order"):
+        App("demo", source_order=source_order)
+
+
+def test_source_order_requires_tuple():
+    with pytest.raises(TypeError, match="source_order"):
+        App("demo", source_order=["cli", "env", "default"])

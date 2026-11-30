@@ -14,6 +14,22 @@ from .session import Session
 from .style import Tone
 
 
+DEFAULT_SOURCE_ORDER = ("cli", "env", "dotenv", "config", "default")
+
+
+def validate_source_order(source_order: tuple[str, ...]) -> tuple[str, ...]:
+    """Validate an application-level source order; intermediate sources are optional."""
+    if not isinstance(source_order, tuple):
+        raise TypeError("source_order must be a tuple")
+    if len(source_order) < 2 or source_order[0] != "cli" or source_order[-1] != "default":
+        raise ValueError("source_order must start with cli and end with default")
+    if any(source not in DEFAULT_SOURCE_ORDER for source in source_order):
+        raise ValueError("source_order contains an unknown source")
+    if len(set(source_order)) != len(source_order):
+        raise ValueError("source_order contains duplicate sources")
+    return source_order
+
+
 class ResolutionError(ValueError):
     """Invalid or missing user-facing parameter, not an application failure."""
 
@@ -29,17 +45,23 @@ def load_argument_sources(
     env_files: Sequence[str | Path],
     config: Mapping[str, Any] | str | Path | None,
     environ: Mapping[str, str] | None,
+    *,
+    source_order: tuple[str, ...] = DEFAULT_SOURCE_ORDER,
 ) -> ArgumentSources:
-    """Read only configured sources; do not change the process environment."""
+    """Read enabled sources without changing the process environment."""
     dotenv = {}
-    for path in env_files:
-        # Later explicitly listed files win; filesystem discovery is opt-in elsewhere.
-        dotenv.update(parse_env_file(path, strict=True))
-    if isinstance(config, (str, Path)):
+    # @AI: Excluding a source disables its I/O, not merely its precedence.
+    if "dotenv" in source_order:
+        for path in env_files:
+            # Later explicitly listed files win; filesystem discovery is opt-in elsewhere.
+            dotenv.update(parse_env_file(path, strict=True))
+    if "config" not in source_order:
+        config = None
+    elif isinstance(config, (str, Path)):
         with Path(config).open("rb") as file:
             config = tomllib.load(file)
     return ArgumentSources(
-        dict(os.environ if environ is None else environ),
+        dict(os.environ if environ is None else environ) if "env" in source_order else {},
         dotenv,
         {} if config is None else config,
     )
@@ -55,20 +77,25 @@ def _lookup_config(mapping: Mapping[str, Any], path: str) -> Any:
 
 
 def _select_source(
-    spec: ArgumentSpec, supplied: Mapping[str, Any], sources: ArgumentSources
+    spec: ArgumentSpec,
+    supplied: Mapping[str, Any],
+    sources: ArgumentSources,
+    source_order: tuple[str, ...],
 ) -> tuple[Any, str]:
     argument = spec.argument
-    # Membership rather than truthiness preserves explicit empty, false and zero values.
+    # Explicit argv and declared defaults are fixed boundaries, not policy choices.
     if spec.name in supplied:
         return supplied[spec.name], "CLI"
-    if argument.env is not None and argument.env in sources.environment:
-        return sources.environment[argument.env], "environment"
-    if argument.env is not None and argument.env in sources.dotenv:
-        return sources.dotenv[argument.env], "env file"
-    if argument.config is not None:
-        candidate = _lookup_config(sources.config, argument.config)
-        if candidate is not MISSING:
-            return candidate, "config"
+    for source in source_order[1:-1]:
+        # Membership rather than truthiness preserves explicit empty, false and zero values.
+        if source == "env" and argument.env is not None and argument.env in sources.environment:
+            return sources.environment[argument.env], "environment"
+        if source == "dotenv" and argument.env is not None and argument.env in sources.dotenv:
+            return sources.dotenv[argument.env], "env file"
+        if source == "config" and argument.config is not None:
+            candidate = _lookup_config(sources.config, argument.config)
+            if candidate is not MISSING:
+                return candidate, "config"
     if argument.default is not MISSING:
         return argument.default, "default"
     return MISSING, "missing"
@@ -103,11 +130,12 @@ def resolve_arguments(
     *,
     edit_existing: bool,
     allow_prompt: bool = True,
+    source_order: tuple[str, ...] = DEFAULT_SOURCE_ORDER,
 ) -> dict[str, Any]:
     """Resolve and validate all arguments before the application invokes a handler."""
     result = {}
     for spec in command.arguments:
-        raw, source = _select_source(spec, supplied, sources)
+        raw, source = _select_source(spec, supplied, sources, source_order)
         value = MISSING
         if raw is not MISSING:
             try:
