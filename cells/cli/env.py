@@ -61,6 +61,7 @@ def load_env_file(
 def find_env_files(
     root: str | Path = ".", *, patterns: tuple[str, ...] = (".env", "*.env"), recursive: bool = True
 ) -> list[Path]:
+    """Find matching dotenv files in deterministic resolved-path order."""
     root = Path(root)
     return sorted(
         {

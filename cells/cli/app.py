@@ -29,6 +29,8 @@ from .style import ColorChoice, Tone
 
 @dataclass(slots=True)
 class _Invocation:
+    """Carry one parsed entry and its loaded argument sources."""
+
     command: CommandSpec | None
     values: dict[str, Any]
     sources: ArgumentSources
@@ -36,11 +38,13 @@ class _Invocation:
 
 
 async def _await_result(result: Any) -> Any:
+    """Adapt an awaitable to the coroutine interface required by Python 3.13 Runner."""
     # Runner.run in Python 3.13 requires a coroutine, not an arbitrary awaitable.
     return await result
 
 
 def _exit_code(result: Any) -> int:
+    """Validate the handler result and normalize None to successful exit."""
     if result is None:
         return 0
     if type(result) is int:
@@ -49,6 +53,8 @@ def _exit_code(result: Any) -> int:
 
 
 class App:
+    """Register commands and coordinate parsing, configuration, presentation and execution."""
+
     def __init__(
         self,
         name: str,
@@ -61,6 +67,7 @@ class App:
         config: Mapping[str, Any] | str | Path | None = None,
         source_order: tuple[str, ...] = DEFAULT_SOURCE_ORDER,
     ):
+        """Configure application identity, deployment sources and banner policy without I/O."""
         self.name, self.version, self.description = name, version, description
         self.banner, self.banner_policy = banner, banner_policy
         self.env_files, self.config = tuple(env_files), config
@@ -97,6 +104,7 @@ class App:
         return register
 
     def _call_handler(self, command: CommandSpec, values: dict[str, Any], session: Session) -> Any:
+        """Inject the session when declared and invoke the original handler."""
         if command.takes_session:
             values["session"] = session
         # Handler exceptions are not parser failures; preserve application semantics.
@@ -111,6 +119,7 @@ class App:
         *,
         machine: bool,
     ) -> _Invocation | int:
+        """Parse argv and load enabled sources only for executable entries."""
         argv = list(sys.argv[1:] if argv is None else argv)
         if machine:
             session.color_choice = ColorChoice.NEVER
@@ -150,6 +159,7 @@ class App:
     def _resolve_direct(
         self, invocation: _Invocation, session: Session, error_output: TextIO, *, machine: bool
     ) -> dict[str, Any] | int:
+        """Resolve direct command values or return a user-facing failure status."""
         assert invocation.command is not None
         try:
             resolved = resolve_arguments(

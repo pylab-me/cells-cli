@@ -9,7 +9,7 @@
   Embedded `run_async` uses the caller's loop; preserve cancellation.
 - Preserve public behavior unless approved. Module-level imports; no import-time
   I/O, implicit environment mutation or per-command loop creation.
-- Explain WHY and invariants with concise comments/docstrings.
+- Use concise Google-style docstrings for public APIs; explain WHY and invariants in comments.
   Use `# @AI:` / `# @Human:` only for meaningful, attributable decisions.
 - README covers cells-cli usage and essential contracts. Keep other details in
   code and behavioral tests; no redundant docs, drafts or audit logs.

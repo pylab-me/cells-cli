@@ -9,42 +9,57 @@ from .command import MISSING, CommandSpec
 
 
 class ParserExitError(Exception):
+    """Carry an argparse exit status without terminating the embedding process."""
+
     def __init__(self, status: int):
+        """Store the exit status requested by argparse."""
         self.status = status
 
 
 class VersionAction(argparse.Action):
+    """Write version text to the parser's configured output stream."""
+
     def __init__(self, option_strings, dest, *, version, **kwargs):
+        """Configure a zero-argument action that prints the version."""
         super().__init__(option_strings, dest, nargs=0, **kwargs)
         self.version = version
 
     def __call__(self, parser, namespace, values, option_string=None):
+        """Print the configured version and request successful parser exit."""
         parser.output.write(self.version + "\n")
         parser.exit()
 
 
 class Parser(argparse.ArgumentParser):
+    """Adapt argparse to explicit streams and application-owned exit handling."""
+
     def __init__(self, *args, output: TextIO, error_output: TextIO, **kwargs):
+        """Bind parser output streams and disable abbreviated option matching."""
         self.output, self.error_output = output, error_output
         super().__init__(*args, allow_abbrev=False, **kwargs)
 
     def print_help(self, file=None):
+        """Write help to the configured output unless a stream is supplied."""
         super().print_help(self.output if file is None else file)
 
     def print_usage(self, file=None):
+        """Write usage to the configured output unless a stream is supplied."""
         super().print_usage(self.output if file is None else file)
 
     def _print_message(self, message, file=None):
+        """Write argparse messages to the selected stream without global output."""
         if message:
             (self.output if file is None else file).write(message)
 
     def exit(self, status=0, message=None):
+        """Raise a parser exit signal after writing any diagnostic message."""
         # Keep argparse from terminating an embedding process; App owns exit status.
         if message:
             (self.error_output if status else self.output).write(message)
         raise ParserExitError(status)
 
     def error(self, message):
+        """Report usage and an input error with exit status 2."""
         self.print_usage(self.error_output)
         self.exit(2, f"{self.prog}: error: {message}\n")
 
@@ -57,6 +72,7 @@ def build_parser(
     output: TextIO,
     error_output: TextIO,
 ) -> Parser:
+    """Build an argparse command tree while preserving absent argument values."""
     factory = partial(Parser, output=output, error_output=error_output)
     root = factory(prog=name, description=description)
     root.add_argument(

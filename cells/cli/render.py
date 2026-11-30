@@ -9,15 +9,19 @@ from .text import display_width, strip_ansi
 
 @dataclass(frozen=True, slots=True)
 class KvRow:
+    """Represent a single key/value display row."""
+
     key: str
     value: str
 
 
 def kv(key: object, value: object) -> KvRow:
+    """Convert arbitrary objects to the strings of a key/value row."""
     return KvRow(str(key), str(value))
 
 
 def render_kv_rows(rows: Sequence[KvRow], *, color: bool = False) -> str:
+    """Align keys by terminal cell width and render rows without stream I/O."""
     widths = [display_width(row.key) for row in rows]
     width = max(widths, default=0)
     return "\n".join(
@@ -31,20 +35,25 @@ def render_kv_rows(rows: Sequence[KvRow], *, color: bool = False) -> str:
 
 @dataclass(slots=True)
 class Table:
+    """Accumulate mutable rows and render them against the declared headers."""
     # Intentionally mutable: handlers append rows incrementally before rendering.
     headers: Sequence[str]
     rows: list[tuple[str, ...]] = field(default_factory=list, init=False)
 
     def __post_init__(self) -> None:
+        """Detach headers from the caller's mutable sequence."""
         self.headers = tuple(self.headers)
 
     def add_row(self, row: Sequence[object]) -> None:
+        """Append a row after converting its cells to strings."""
         self.rows.append(tuple(map(str, row)))
 
     def is_empty(self) -> bool:
+        """Return whether the table has no data rows."""
         return not self.rows
 
     def render(self, *, color: bool = False) -> str:
+        """Render aligned columns, padding missing cells and ignoring excess cells."""
         if not self.headers:
             return ""
         count = len(self.headers)
@@ -70,6 +79,7 @@ class Table:
 
 
 def render_section(title: str, detail: Sequence[str] = (), *, color: bool = False) -> str:
+    """Render a section heading, divider and optional detail lines."""
     rule = paint("─" * 64, Tone.MUTED, color=color)
     return "\n".join(
         [
@@ -110,6 +120,7 @@ _STATUS = {
 def render_status(
     text: str, mapping: Mapping[str, Tone] | None = None, *, color: bool = False
 ) -> str:
+    """Render a status using a caller override or the built-in semantic tone mapping."""
     normalized = text.strip().lower()
     tone = next(
         (v for k, v in (mapping or {}).items() if k.strip().lower() == normalized),
@@ -119,4 +130,5 @@ def render_status(
 
 
 def render_yes_no(value: bool, *, color: bool = False) -> str:
+    """Render a boolean as a semantic yes/no status."""
     return render_status("yes" if value else "no", color=color)

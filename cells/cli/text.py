@@ -16,15 +16,18 @@ _EMOJI = regex.compile(r"\p{Emoji}")
 
 
 def strip_ansi(value: str) -> str:
+    """Remove supported ANSI escape sequences without altering ordinary text."""
     # Most terminal text has no escape sequences; avoid the regex engine in that case.
     return _ANSI.sub("", value) if "\x1b" in value else value
 
 
 def graphemes(value: str) -> list[str]:
+    """Split text into Unicode extended grapheme clusters."""
     return _GRAPHEME.findall(value)
 
 
 def _character_width(character: str) -> int:
+    """Estimate the cell width of a single Unicode code point."""
     category = unicodedata.category(character)
     if category.startswith("M") or category in ("Cc", "Cf", "Cs", "Zl", "Zp"):
         return 0
@@ -38,6 +41,7 @@ def _character_width(character: str) -> int:
 
 
 def _cell_width(grapheme: str) -> int:
+    """Estimate the cell width of an intact grapheme cluster."""
     if grapheme.isascii() and grapheme.isprintable():
         return len(grapheme)
     # @AI: A joined emoji, flag or keycap is typically one two-cell glyph.
@@ -65,10 +69,12 @@ def display_width(value: str) -> int:
 
 
 def pad_to_width(value: str, width: int) -> str:
+    """Right-pad text to the requested cell width without truncating it."""
     return value + " " * max(0, width - display_width(value))
 
 
 def truncate_middle(value: str, max_width: int) -> str:
+    """Fit text to a cell budget without splitting graphemes, using a middle ellipsis when possible."""
     if max_width < 0:
         raise ValueError("max_width must be nonnegative")
     value = strip_ansi(value)

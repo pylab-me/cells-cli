@@ -10,6 +10,8 @@ from .text import display_width, pad_to_width, strip_ansi, wrap_text
 
 
 class BannerStyle(StrEnum):
+    """Select the visual layout of an application banner."""
+
     PLAIN = "plain"
     COMPACT = "compact"
     BLOCK = "block"
@@ -17,12 +19,16 @@ class BannerStyle(StrEnum):
 
 
 class BannerPolicy(StrEnum):
+    """Control when a session may display its banner."""
+
     AUTO = "auto"
     ALWAYS = "always"
     NEVER = "never"
 
 
 class EntryMode(StrEnum):
+    """Describe the entry intent for presentation policy decisions."""
+
     INTERACTIVE = "interactive"
     FALLBACK_HELP = "fallback_help"
     DIRECT = "direct"
@@ -33,6 +39,8 @@ class EntryMode(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Banner:
+    """Describe immutable application identity and optional custom artwork."""
+
     title: str
     subtitle: str = ""
     version: str = ""
@@ -44,6 +52,7 @@ class Banner:
     metadata: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Validate banner identity and detach metadata from the caller's mapping."""
         if not self.title.strip():
             raise ValueError("Banner title is required")
         # Copy the caller's mapping so a frozen banner cannot change through an alias.
@@ -54,6 +63,7 @@ class Banner:
     def render(
         self, *, color: bool = False, width: int = 80, style: BannerStyle | None = None
     ) -> str:
+        """Render the banner within the requested cell width without writing to a stream."""
         if width < 1:
             raise ValueError("width must be positive")
         style = self.style if style is None else style

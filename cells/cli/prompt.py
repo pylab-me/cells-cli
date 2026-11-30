@@ -7,6 +7,7 @@ from .errors import PromptFlow, PromptInterruptError
 
 
 def parse_navigation(value: str) -> PromptFlow | None:
+    """Recognize reserved navigation tokens, returning None for ordinary input."""
     match value.strip().lower():
         case "q" | "back" | "cancel":
             return PromptFlow.BACK
@@ -30,6 +31,7 @@ def read_prompt_input(input: TextIO, output: TextIO, prompt: str) -> str:
 
 
 def ask_text(input: TextIO, output: TextIO, label: str, default: str | None = None) -> str:
+    """Read nonempty text or accept the supplied default on Enter."""
     while True:
         value = read_prompt_input(
             input, output, f"{label} [{default}]: " if default else f"{label}: "
@@ -42,6 +44,7 @@ def ask_text(input: TextIO, output: TextIO, label: str, default: str | None = No
 
 
 def ask_yes_no(input: TextIO, output: TextIO, label: str, default_yes: bool = False) -> bool:
+    """Read a yes/no answer, accepting the configured default on Enter."""
     suffix = "[Y/n]" if default_yes else "[y/N]"
     while True:
         value = read_prompt_input(input, output, f"{label} {suffix}: ").lower()
@@ -55,6 +58,7 @@ def ask_yes_no(input: TextIO, output: TextIO, label: str, default_yes: bool = Fa
 
 
 def select_one(input: TextIO, output: TextIO, label: str, items: Sequence[str]) -> str:
+    """Return a choice by number or exact name; empty choices request navigation back."""
     if not items:
         output.write(f"No selectable items available for {label}.\n")
         raise PromptInterruptError(PromptFlow.BACK)
@@ -81,6 +85,7 @@ def ask_parsed[T](
     *,
     default: str | None = None,
 ) -> T:
+    """Read and convert input, retrying ValueError while preserving other failures."""
     while True:
         value = read_prompt_input(
             input, output, f"{label}: " if default is None else f"{label} [{default}]: "

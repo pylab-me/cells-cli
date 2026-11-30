@@ -11,6 +11,8 @@ from .session import Session
 
 
 class _Missing(Enum):
+    """Distinguish an absent declaration from explicit values including None."""
+
     VALUE = "missing"
 
 
@@ -19,6 +21,8 @@ MISSING = _Missing.VALUE
 
 @dataclass(frozen=True, slots=True)
 class Argument:
+    """Declare an argument's sources, conversion, validation and prompt settings."""
+
     default: Any = MISSING
     help: str = ""
     short: str | None = None
@@ -34,6 +38,8 @@ class Argument:
 
 @dataclass(frozen=True, slots=True)
 class ArgumentSpec:
+    """Bind a handler parameter to its argument declaration and CLI spelling."""
+
     name: str
     annotation: Any
     argument: Argument
@@ -45,6 +51,7 @@ class ArgumentSpec:
 
     @property
     def label(self) -> str:
+        """Return the explicit prompt label or derive one from the parameter name."""
         return self.argument.label or self.name.replace("_", " ").capitalize()
 
     def convert(self, raw: Any) -> Any:
@@ -77,6 +84,8 @@ class ArgumentSpec:
 
 @dataclass(frozen=True, slots=True)
 class CommandSpec:
+    """Describe a registered handler and its resolved parameter declarations."""
+
     name: str
     description: str
     handler: Callable[..., Any]
@@ -85,6 +94,7 @@ class CommandSpec:
 
 
 def build_command(name: str, description: str, handler: Callable[..., Any]) -> CommandSpec:
+    """Inspect a handler once to build its command specification and validate declarations."""
     # Resolve annotations once at registration; parser and prompt share this declaration.
     hints = get_type_hints(handler, include_extras=True)
     args = []

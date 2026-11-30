@@ -37,10 +37,6 @@ ignore = [
     # repo also has verbatim files that formatters have corrupted before.
     "W291", # trailing whitespace
     "W293", # blank line with whitespace
-    # The house comment discipline is "WHY at key points + @AI/HUMAN
-    # markers", not full docstring coverage; pydocstyle's coverage and
-    # format rules conflict with the established style tree-wide.
-    "D", # pydocstyle, whole family
 ]
 
 # Prevent --fix from removing imports that may be needed for side effects
@@ -49,7 +45,7 @@ unfixable = ["F401"]
 # ===== Per-file rule exceptions =====
 [lint.per-file-ignores]
 "**/*.md" = ["ALL"]
-"**/__init__.py" = ["F401", "E402", "D"]
+"**/__init__.py" = ["F401", "E402"]
 "**/models/**" = ["F401"]
 "**/conftest.py" = ["F401"]
 "tests/*.py" = ["S101", "PLR2004", "E402", "F401", "D", "PLC0415"]

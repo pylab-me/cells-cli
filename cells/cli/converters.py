@@ -15,6 +15,7 @@ _UNITS = {
 
 
 def parse_bool(value: str | bool | int) -> bool:
+    """Parse recognized boolean tokens, raising ValueError for unknown values."""
     if isinstance(value, bool):
         return value
     if isinstance(value, (str, int)):

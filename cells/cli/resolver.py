@@ -36,6 +36,8 @@ class ResolutionError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class ArgumentSources:
+    """Hold the environment, dotenv and configuration mappings for one entry."""
+
     environment: Mapping[str, str]
     dotenv: Mapping[str, str]
     config: Mapping[str, Any]
@@ -68,6 +70,7 @@ def load_argument_sources(
 
 
 def _lookup_config(mapping: Mapping[str, Any], path: str) -> Any:
+    """Look up a dotted configuration key, preserving the missing-value sentinel."""
     value: Any = mapping
     for part in path.split("."):
         if not isinstance(value, Mapping) or part not in value:
@@ -82,6 +85,7 @@ def _select_source(
     sources: ArgumentSources,
     source_order: tuple[str, ...],
 ) -> tuple[Any, str]:
+    """Select the first present value according to the application's precedence."""
     argument = spec.argument
     # Explicit argv and declared defaults are fixed boundaries, not policy choices.
     if spec.name in supplied:
@@ -102,6 +106,7 @@ def _select_source(
 
 
 def _prompt_argument(spec: ArgumentSpec, value: Any, session: Session) -> Any:
+    """Read and validate an editable argument, preserving typed defaults on Enter."""
     label = spec.label
     if spec.argument.choices:
         label += " (" + "/".join(map(str, spec.argument.choices)) + ")"

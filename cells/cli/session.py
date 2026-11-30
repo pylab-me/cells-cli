@@ -15,6 +15,8 @@ from .text import strip_ansi
 
 
 class Session:
+    """Own line-mode input, output, banner state and interactive presentation policy."""
+
     def __init__(
         self,
         input: TextIO,
@@ -25,6 +27,7 @@ class Session:
         banner_policy: BannerPolicy = BannerPolicy.AUTO,
         width: int | None = None,
     ):
+        """Bind explicit streams and presentation options without writing or reading."""
         if width is not None and width < 1:
             raise ValueError("width must be positive")
         self.input, self.output = input, output
@@ -36,10 +39,12 @@ class Session:
 
     @classmethod
     def stdio(cls, **kwargs) -> "Session":
+        """Create a session bound to the process standard input and output."""
         return cls(sys.stdin, sys.stdout, **kwargs)
 
     @property
     def interactive(self) -> bool:
+        """Return whether prompts are enabled and both streams are terminals."""
         return self._prompts_enabled and self.input.isatty() and self.output.isatty()
 
     @contextmanager
@@ -53,14 +58,17 @@ class Session:
             self._prompts_enabled = previous
 
     def _require_prompt(self) -> None:
+        """Reject input before reading when the entry prohibits interaction."""
         if not self._prompts_enabled:
             raise PromptUnavailableError("interactive input is disabled for this entry")
 
     @property
     def color_enabled(self) -> bool:
+        """Resolve the effective color policy against the output stream."""
         return self.color_choice.resolve(self.output)
 
     def terminal_width(self) -> int:
+        """Return the configured or detected output width, falling back to 80 cells."""
         if self.width is not None:
             return self.width
         try:
@@ -95,39 +103,48 @@ class Session:
         return True
 
     def ask_text(self, label: str, default: str | None = None) -> str:
+        """Read text through the session, with an optional default."""
         self._require_prompt()
         return prompt.ask_text(self.input, self.output, label, default)
 
     def ask_yes_no(self, label: str, default_yes: bool = False) -> bool:
+        """Read a confirmation through the session's input and output streams."""
         self._require_prompt()
         return prompt.ask_yes_no(self.input, self.output, label, default_yes)
 
     def select_one(self, label: str, items: Sequence[str]) -> str:
+        """Read one choice from the supplied items."""
         self._require_prompt()
         return prompt.select_one(self.input, self.output, label, items)
 
     def ask_parsed[T](
         self, label: str, parse: Callable[[str], T], *, default: str | None = None
     ) -> T:
+        """Read and convert input, retrying user-correctable conversion failures."""
         self._require_prompt()
         return prompt.ask_parsed(self.input, self.output, label, parse, default=default)
 
     def print_message(self, text: str, tone: Tone = Tone.INFO) -> None:
+        """Write a semantic message followed by a newline."""
         color = self.color_enabled
         self.output.write(paint(text if color else strip_ansi(text), tone, color=color) + "\n")
 
     def print_section(self, title: str, detail: Sequence[str] = ()) -> None:
+        """Write a rendered section heading and optional detail lines."""
         self.output.write(render.render_section(title, detail, color=self.color_enabled) + "\n")
 
     def print_table(self, table: render.Table) -> None:
+        """Write a rendered table only when it contains data rows."""
         if not table.is_empty():
             self.output.write(table.render(color=self.color_enabled) + "\n")
 
     def print_kv_rows(self, rows: Sequence[render.KvRow]) -> None:
+        """Write aligned key/value rows when the sequence is nonempty."""
         if rows:
             self.output.write(render.render_kv_rows(rows, color=self.color_enabled) + "\n")
 
     def render_status(self, text: str, mapping: Mapping[str, Tone] | None = None) -> str:
+        """Return status text styled according to the session's effective color policy."""
         return render.render_status(text, mapping, color=self.color_enabled)
 
     def run_menu(self, spec: MenuSpec) -> MenuChoice:
