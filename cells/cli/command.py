@@ -1,4 +1,5 @@
 """The single source of truth for CLI arguments, prompts and help."""
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
@@ -8,7 +9,7 @@ from .types import parse_bool
 
 
 class _Missing(Enum):
-    VALUE = 'missing'
+    VALUE = "missing"
 
 
 MISSING = _Missing.VALUE
@@ -17,7 +18,7 @@ MISSING = _Missing.VALUE
 @dataclass(frozen=True, slots=True)
 class Argument:
     default: Any = MISSING
-    help: str = ''
+    help: str = ""
     short: str | None = None
     positional: bool = False
     env: str | None = None
@@ -37,11 +38,11 @@ class ArgumentSpec:
 
     @property
     def flag(self) -> str:
-        return '--' + self.name.replace('_', '-')
+        return "--" + self.name.replace("_", "-")
 
     @property
     def label(self) -> str:
-        return self.argument.label or self.name.replace('_', ' ').capitalize()
+        return self.argument.label or self.name.replace("_", " ").capitalize()
 
     def convert(self, raw: Any) -> Any:
         parser = self.argument.parse
@@ -51,20 +52,20 @@ class ArgumentSpec:
             value = parse_bool(raw)
         elif self.annotation is int:
             if isinstance(raw, bool) or not isinstance(raw, (str, int)):
-                raise ValueError('expected an integer')
+                raise ValueError("expected an integer")
             value = int(raw)
         elif self.annotation is float:
             if isinstance(raw, bool) or not isinstance(raw, (str, int, float)):
-                raise ValueError('expected a number')
+                raise ValueError("expected a number")
             value = float(raw)
         elif self.annotation is str:
             if not isinstance(raw, str):
-                raise ValueError('expected text')
+                raise ValueError("expected text")
             value = raw
         else:
             value = self.annotation(raw)
         if self.argument.choices and value not in self.argument.choices:
-            raise ValueError('expected one of: ' + ', '.join(map(str, self.argument.choices)))
+            raise ValueError("expected one of: " + ", ".join(map(str, self.argument.choices)))
         if self.argument.validate is not None:
             self.argument.validate(value)
         return value
@@ -81,39 +82,50 @@ class CommandSpec:
 
 def build_command(name: str, description: str, handler: Callable[..., Any]) -> CommandSpec:
     from .session import Session
+
     hints = get_type_hints(handler, include_extras=True)
     args = []
     takes_session = False
     for param in inspect.signature(handler).parameters.values():
         if param.kind not in (param.POSITIONAL_OR_KEYWORD, param.KEYWORD_ONLY):
-            raise TypeError('command parameters must accept keyword arguments')
+            raise TypeError("command parameters must accept keyword arguments")
         annotation = hints.get(param.name, str)
-        if param.name == 'session' and annotation is Session:
+        if param.name == "session" and annotation is Session:
             takes_session = True
             continue
-        if param.name.startswith('_'):
-            raise ValueError('command parameter names may not start with underscore')
+        if param.name.startswith("_"):
+            raise ValueError("command parameter names may not start with underscore")
         default = param.default
         if get_origin(annotation) is Annotated:
             annotation, *metadata = get_args(annotation)
             specs = [item for item in metadata if isinstance(item, Argument)]
             if len(specs) != 1 or isinstance(default, Argument):
-                raise TypeError('use exactly one Argument declaration')
+                raise TypeError("use exactly one Argument declaration")
             from dataclasses import replace
+
             argument = specs[0]
             if default is not inspect.Parameter.empty:
                 if argument.default is not MISSING:
-                    raise TypeError('default declared twice')
+                    raise TypeError("default declared twice")
                 argument = replace(argument, default=default)
         else:
-            argument = default if isinstance(default, Argument) else Argument(default=MISSING if default is inspect.Parameter.empty else default)
+            argument = (
+                default
+                if isinstance(default, Argument)
+                else Argument(default=MISSING if default is inspect.Parameter.empty else default)
+            )
         if argument.parse is None and annotation not in (str, int, float, bool):
-            raise TypeError(f'{param.name}: supply an explicit converter for this annotation')
-        if argument.short is not None and (argument.positional or len(argument.short) != 2 or not argument.short.startswith('-') or argument.short == '--'):
-            raise ValueError(f'{param.name}: invalid short option')
+            raise TypeError(f"{param.name}: supply an explicit converter for this annotation")
+        if argument.short is not None and (
+            argument.positional
+            or len(argument.short) != 2
+            or not argument.short.startswith("-")
+            or argument.short == "--"
+        ):
+            raise ValueError(f"{param.name}: invalid short option")
         if argument.positional and annotation is bool:
-            raise ValueError('boolean positional arguments are not supported')
-        if param.name in ('help', 'version', 'color'):
-            raise ValueError(f'{param.name}: reserved application option')
+            raise ValueError("boolean positional arguments are not supported")
+        if param.name in ("help", "version", "color"):
+            raise ValueError(f"{param.name}: reserved application option")
         args.append(ArgumentSpec(param.name, annotation, argument))
     return CommandSpec(name, description, handler, tuple(args), takes_session)

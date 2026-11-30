@@ -1,4 +1,5 @@
 """Navigation is distinct from validation and application failures."""
+
 from enum import StrEnum
 
 

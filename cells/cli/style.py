@@ -1,4 +1,5 @@
 """Semantic styling and output-stream-aware color resolution."""
+
 from collections.abc import Mapping
 from enum import StrEnum
 import os

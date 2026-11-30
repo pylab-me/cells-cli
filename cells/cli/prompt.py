@@ -1,4 +1,5 @@
 """Line-mode input, validation and navigation. No global I/O."""
+
 from collections.abc import Callable, Sequence
 from typing import TextIO
 from .errors import PromptFlow, PromptInterrupt
@@ -61,15 +62,24 @@ def select_one(input: TextIO, output: TextIO, label: str, items: Sequence[str]) 
             # Avoid int() limits for arbitrarily large input.
             number = value.lstrip("0") or "0"
             if len(number) <= len(str(len(items))) and 1 <= int(number) <= len(items):
-                return items[int(number)-1]
+                return items[int(number) - 1]
         if value in items:
             return value
         output.write("Choose an item by number or exact name, or type 'q' to cancel.\n")
 
 
-def ask_parsed[T](input: TextIO, output: TextIO, label: str, parse: Callable[[str], T], *, default: str | None = None) -> T:
+def ask_parsed[T](
+    input: TextIO,
+    output: TextIO,
+    label: str,
+    parse: Callable[[str], T],
+    *,
+    default: str | None = None,
+) -> T:
     while True:
-        value = read_line(input, output, f"{label}: " if default is None else f"{label} [{default}]: ")
+        value = read_line(
+            input, output, f"{label}: " if default is None else f"{label} [{default}]: "
+        )
         candidate = default if value == "" and default is not None else value
         try:
             return parse(candidate)

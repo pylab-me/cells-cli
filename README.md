@@ -30,14 +30,24 @@ python examples/demo.py
 from typing import Annotated
 from cells.cli import App, Argument, Banner, Session, parse_human_int
 
-app = App("server-kit", version="0.2.0", banner=Banner("SERVER KIT"),
-          config={"server": {"buffer": "64Ki"}})
+app = App(
+    "server-kit",
+    version="0.2.0",
+    banner=Banner("SERVER KIT"),
+    config={"server": {"buffer": "64Ki"}},
+)
+
 
 @app.command("server start", description="Show server settings")
-def start(session: Session,
-          buffer: Annotated[int, Argument(short="-b", env="SERVER_BUFFER",
-              config="server.buffer", parse=parse_human_int)] = 65536):
+def start(
+    session: Session,
+    buffer: Annotated[
+        int,
+        Argument(short="-b", env="SERVER_BUFFER", config="server.buffer", parse=parse_human_int),
+    ] = 65536,
+):
     session.print_message(f"Buffer: {buffer}")
+
 
 if __name__ == "__main__":
     raise SystemExit(app.run())
@@ -64,11 +74,14 @@ Run `PYTHONPATH=. python examples/app_demo.py server start --buffer 1.5Mi --debu
 ```python
 from cells.cli import Banner, BannerStyle, EntryMode, Session
 
-session = Session.stdio(banner=Banner(
-    title="CELLS CLI", version="0.2.0",
-    subtitle="Presentation layer for friendly CLIs",
-    style=BannerStyle.BLOCK,
-))
+session = Session.stdio(
+    banner=Banner(
+        title="CELLS CLI",
+        version="0.2.0",
+        subtitle="Presentation layer for friendly CLIs",
+        style=BannerStyle.BLOCK,
+    )
+)
 session.show_banner(mode=EntryMode.INTERACTIVE)
 ```
 

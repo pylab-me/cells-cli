@@ -1,4 +1,5 @@
 """One declaration model for static and runtime menus."""
+
 from dataclasses import dataclass
 from collections.abc import Sequence
 from .errors import PromptFlow, PromptInterrupt
@@ -72,8 +73,18 @@ def run_menu(spec: MenuSpec, input: TextIO, output: TextIO, *, color: bool = Fal
     label_width = max((display_width(i.label) for i in spec.items), default=0)
     for item in spec.items:
         number = " " * (number_width - display_width(item.number)) + item.number
-        output.write(f"  {paint(number, Tone.WARN, bold=True, color=color)}  {pad_to_width(item.label, label_width)}  {paint(item.description, Tone.MUTED, color=color)}\n")
-    output.write("\n  " + paint(f"q={spec.q_label} · qq=exit   |   Select a number or action name", Tone.MUTED, color=color) + "\n")
+        output.write(
+            f"  {paint(number, Tone.WARN, bold=True, color=color)}  {pad_to_width(item.label, label_width)}  {paint(item.description, Tone.MUTED, color=color)}\n"
+        )
+    output.write(
+        "\n  "
+        + paint(
+            f"q={spec.q_label} · qq=exit   |   Select a number or action name",
+            Tone.MUTED,
+            color=color,
+        )
+        + "\n"
+    )
     while True:
         try:
             token = _normalize(read_line(input, output, "Select: "))

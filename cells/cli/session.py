@@ -1,4 +1,5 @@
 """A session is the sole owner of presentation input/output policy."""
+
 from collections.abc import Callable, Mapping, Sequence
 import os
 import sys
@@ -9,10 +10,20 @@ from .errors import PromptFlow, PromptInterrupt
 from .menu import MenuChoice, MenuSpec
 from .style import ColorChoice, Tone, paint
 from .text import strip_ansi
+import contextlib
 
 
 class Session:
-    def __init__(self, input: TextIO, output: TextIO, *, color: ColorChoice = ColorChoice.AUTO, banner: Banner | None = None, banner_policy: BannerPolicy = BannerPolicy.AUTO, width: int | None = None):
+    def __init__(
+        self,
+        input: TextIO,
+        output: TextIO,
+        *,
+        color: ColorChoice = ColorChoice.AUTO,
+        banner: Banner | None = None,
+        banner_policy: BannerPolicy = BannerPolicy.AUTO,
+        width: int | None = None,
+    ):
         if width is not None and width < 1:
             raise ValueError("width must be positive")
         self.input, self.output = input, output
@@ -22,7 +33,7 @@ class Session:
         self._banner_shown = False
 
     @classmethod
-    def stdio(cls, **kwargs) -> 'Session':
+    def stdio(cls, **kwargs) -> "Session":
         return cls(sys.stdin, sys.stdout, **kwargs)
 
     @property
@@ -47,11 +58,21 @@ class Session:
             return False
         if mode in (EntryMode.MACHINE, EntryMode.VERSION):
             return False
-        if self.banner_policy is BannerPolicy.AUTO and mode not in (EntryMode.INTERACTIVE, EntryMode.FALLBACK_HELP):
+        if self.banner_policy is BannerPolicy.AUTO and mode not in (
+            EntryMode.INTERACTIVE,
+            EntryMode.FALLBACK_HELP,
+        ):
             return False
         # @AI: Use the injected output; never use a hidden stdout channel.
         plain = mode is EntryMode.FALLBACK_HELP or not self.output.isatty()
-        self.output.write(self.banner.render(color=self.color and not plain, width=self.terminal_width(), style=BannerStyle.PLAIN if plain else None) + "\n")
+        self.output.write(
+            self.banner.render(
+                color=self.color and not plain,
+                width=self.terminal_width(),
+                style=BannerStyle.PLAIN if plain else None,
+            )
+            + "\n"
+        )
         self.output.flush()
         self._banner_shown = True
         return True
@@ -65,7 +86,9 @@ class Session:
     def select_one(self, label: str, items: Sequence[str]) -> str:
         return prompt.select_one(self.input, self.output, label, items)
 
-    def ask_parsed[T](self, label: str, parse: Callable[[str], T], *, default: str | None = None) -> T:
+    def ask_parsed[T](
+        self, label: str, parse: Callable[[str], T], *, default: str | None = None
+    ) -> T:
         return prompt.ask_parsed(self.input, self.output, label, parse, default=default)
 
     def print_message(self, text: str, tone: Tone = Tone.INFO) -> None:
@@ -89,14 +112,16 @@ class Session:
     def run_menu(self, spec: MenuSpec) -> MenuChoice:
         return menu.run_menu(spec, self.input, self.output, color=self.color)
 
-    def run_submenu(self, spec: MenuSpec, action: Callable[[str, 'Session'], None]) -> PromptFlow:
+    def run_submenu(self, spec: MenuSpec, action: Callable[[str, "Session"], None]) -> PromptFlow:
         while True:
             choice = self.run_menu(spec)
             if choice.flow is not None:
                 return choice.flow
             assert choice.key is not None
             item = next(item for item in spec.items if item.key == choice.key)
-            self.print_section(f"{spec.title} / {item.label}", (item.description,) if item.description else ())
+            self.print_section(
+                f"{spec.title} / {item.label}", (item.description,) if item.description else ()
+            )
             try:
                 action(choice.key, self)
             except PromptInterrupt as interrupt:
@@ -106,7 +131,5 @@ class Session:
 
 
 def finish_session(action: Callable[[], None]) -> None:
-    try:
+    with contextlib.suppress(PromptInterrupt):
         action()
-    except PromptInterrupt:
-        pass

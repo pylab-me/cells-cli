@@ -1,10 +1,13 @@
 """Terminal cell geometry. Layout operations return unstyled text."""
+
 import re
 import regex
 from wcwidth import wcswidth, wcwidth
 
 # Strip CSI, OSC (including hyperlinks), DCS/SOS/PM/APC and simple ESC codes.
-_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_X][^\x1b]*\x1b\\|\x1b[ -/]*[@-Z\\-_]")
+_ANSI = re.compile(
+    r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[P^_X][^\x1b]*\x1b\\|\x1b[ -/]*[@-Z\\-_]"
+)
 _GRAPHEME = regex.compile(r"\X")
 
 
@@ -53,7 +56,7 @@ def truncate_middle(value: str, max_width: int) -> str:
         return "".join(prefix(units, max_width))
     left = (max_width - 1) // 2
     start = prefix(units, left)
-    end = prefix(list(reversed(units[len(start):])), max_width - 1 - left)
+    end = prefix(list(reversed(units[len(start) :])), max_width - 1 - left)
     return "".join(start) + "…" + "".join(reversed(end))
 
 
@@ -75,10 +78,12 @@ def wrap_text(text: str, max_width: int) -> list[str]:
                     lines.append("".join(current).rstrip(" "))
                     current, width = [], 0
                     continue
-                boundary = next((i for i in range(len(current)-1, -1, -1) if current[i] == " "), -1)
+                boundary = next(
+                    (i for i in range(len(current) - 1, -1, -1) if current[i] == " "), -1
+                )
                 if boundary > 0:
                     lines.append("".join(current[:boundary]).rstrip(" "))
-                    current = current[boundary+1:]
+                    current = current[boundary + 1 :]
                     width = sum(map(_width, current))
                 if current and width + size > max_width:
                     lines.append("".join(current).rstrip(" "))

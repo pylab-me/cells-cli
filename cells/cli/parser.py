@@ -1,4 +1,5 @@
 """Argparse adapter. Missing values are kept missing for the resolver."""
+
 import argparse
 from collections.abc import Sequence
 from typing import TextIO
@@ -42,15 +43,28 @@ class Parser(argparse.ArgumentParser):
 
     def error(self, message):
         self.print_usage(self.error_output)
-        self.exit(2, f'{self.prog}: error: {message}\n')
+        self.exit(2, f"{self.prog}: error: {message}\n")
 
 
-def build_parser(name: str, description: str, version: str, commands: Sequence[CommandSpec], output: TextIO, error_output: TextIO) -> Parser:
+def build_parser(
+    name: str,
+    description: str,
+    version: str,
+    commands: Sequence[CommandSpec],
+    output: TextIO,
+    error_output: TextIO,
+) -> Parser:
     from functools import partial
+
     factory = partial(Parser, output=output, error_output=error_output)
     root = factory(prog=name, description=description)
-    root.add_argument('--version', action=VersionAction, version=version or name, help='show program version and exit')
-    root.add_argument('--color', choices=('auto', 'always', 'never'), default=argparse.SUPPRESS)
+    root.add_argument(
+        "--version",
+        action=VersionAction,
+        version=version or name,
+        help="show program version and exit",
+    )
+    root.add_argument("--color", choices=("auto", "always", "never"), default=argparse.SUPPRESS)
     root.set_defaults(_active_parser=root)
     groups = {(): root}
     subparsers = {}
@@ -61,9 +75,15 @@ def build_parser(name: str, description: str, version: str, commands: Sequence[C
             path = tuple(parts[:i])
             if path not in groups:
                 if parent not in subparsers:
-                    subparsers[parent] = groups[parent].add_subparsers(parser_class=factory, metavar='COMMAND')
+                    subparsers[parent] = groups[parent].add_subparsers(
+                        parser_class=factory, metavar="COMMAND"
+                    )
                 leaf = i == len(parts)
-                child = subparsers[parent].add_parser(part, help=command.description if leaf else f'{part} commands', description=command.description if leaf else None)
+                child = subparsers[parent].add_parser(
+                    part,
+                    help=command.description if leaf else f"{part} commands",
+                    description=command.description if leaf else None,
+                )
                 child.set_defaults(_active_parser=child)
                 groups[path] = child
             parent = path
@@ -73,20 +93,21 @@ def build_parser(name: str, description: str, version: str, commands: Sequence[C
             a = spec.argument
             details = [a.help] if a.help else []
             if a.env:
-                details.append(f'env: {a.env}')
+                details.append(f"env: {a.env}")
             if a.config:
-                details.append(f'config: {a.config}')
+                details.append(f"config: {a.config}")
             from .command import MISSING
+
             if a.default is not MISSING:
-                details.append(f'default: {a.default}')
+                details.append(f"default: {a.default}")
             if a.choices:
-                details.append('choices: ' + ', '.join(map(str, a.choices)))
-            kwargs = dict(default=argparse.SUPPRESS, help='; '.join(details))
+                details.append("choices: " + ", ".join(map(str, a.choices)))
+            kwargs = {"default": argparse.SUPPRESS, "help": "; ".join(details)}
             if a.positional:
-                parser.add_argument(spec.name, nargs='?', **kwargs)
+                parser.add_argument(spec.name, nargs="?", **kwargs)
             else:
                 flags = [spec.flag] + ([a.short] if a.short else [])
                 if spec.annotation is bool:
-                    kwargs['action'] = argparse.BooleanOptionalAction
+                    kwargs["action"] = argparse.BooleanOptionalAction
                 parser.add_argument(*flags, dest=spec.name, **kwargs)
     return root
