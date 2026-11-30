@@ -18,7 +18,9 @@ app = App("server-kit", banner=Banner("SERVER KIT"), version="0.2.0")
 @app.command("start", description="Show server settings")
 def start(
     session: Session,
-    buffer: Annotated[int, Argument(short="-b", env="SERVER_BUFFER", parse=parse_human_int)] = 65536,
+    buffer: Annotated[
+        int, Argument(short="-b", env="SERVER_BUFFER", parse=parse_human_int)
+    ] = 65536,
 ):
     session.print_message(f"Buffer: {buffer}")
 

@@ -90,7 +90,9 @@ def _prompt_argument(spec: ArgumentSpec, value: Any, session: Session) -> Any:
                 raise ValueError("a value is required")
             return spec.convert(text)
         except (ValueError, TypeError) as exc:
-            session.print_message(f"Invalid value: {exc}. Try again, or type q to cancel.", Tone.WARN)
+            session.print_message(
+                f"Invalid value: {exc}. Try again, or type q to cancel.", Tone.WARN
+            )
 
 
 def resolve_arguments(

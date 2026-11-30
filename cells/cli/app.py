@@ -55,7 +55,9 @@ class App:
 
         return register
 
-    def _invoke_handler(self, command: CommandSpec, values: dict[str, Any], session: Session) -> int:
+    def _invoke_handler(
+        self, command: CommandSpec, values: dict[str, Any], session: Session
+    ) -> int:
         if command.takes_session:
             values["session"] = session
         # @Human: Handler exceptions are not parser failures; preserve application semantics.
