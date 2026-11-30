@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cells-cli"
 dynamic = ["version"]
-description = "Developer-oriented CLI command and presentation toolkit"
+description = "Declarative CLI toolkit for typed commands, interactive terminal interfaces, and native asyncio support"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
