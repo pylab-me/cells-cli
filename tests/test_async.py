@@ -57,7 +57,7 @@ def test_embedded_async_uses_host_loop_and_preserves_cancellation():
         return 4
 
     @app.command()
-    async def cancel():
+    async def abort_job():
         raise asyncio.CancelledError
 
     async def host():
@@ -67,7 +67,7 @@ def test_embedded_async_uses_host_loop_and_preserves_cancellation():
         assert loops == [loop]
         assert not loop.is_closed()
         with pytest.raises(asyncio.CancelledError):
-            await app.run_async(["cancel"], session=session)
+            await app.run_async(["abort-job"], session=session)
         with pytest.raises(RuntimeError, match="run_async"):
             app.run(["refresh"], session=session)
 

@@ -5,7 +5,7 @@ import inspect
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TextIO
@@ -192,14 +192,18 @@ class App:
         error_output = sys.stderr if error_output is None else error_output
         # @AI: One lazy Runner owns the entire CLI visit. Sync handlers remain on the
         # calling thread outside the event loop; async menu actions reuse one loop.
-        with asyncio.Runner() as runner, session.without_prompts() if machine else nullcontext():
+        with ExitStack() as stack, session.without_prompts() if machine else nullcontext():
+            runner: asyncio.Runner | None = None
             invocation = self._prepare(argv, session, environ, error_output, machine=machine)
             if isinstance(invocation, int):
                 return invocation
 
             def invoke(command: CommandSpec, values: dict[str, Any]) -> int:
+                nonlocal runner
                 result = self._call_handler(command, values, session)
                 if inspect.isawaitable(result):
+                    if runner is None:
+                        runner = stack.enter_context(asyncio.Runner())
                     result = runner.run(_await_result(result))
                 return _exit_code(result)
 
