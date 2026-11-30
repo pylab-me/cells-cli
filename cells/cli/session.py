@@ -6,11 +6,10 @@ import sys
 from typing import TextIO
 from . import prompt, menu, render
 from .banner import Banner, BannerPolicy, BannerStyle, EntryMode
-from .errors import PromptFlow, PromptInterruptError
+from .errors import CANCELLED_EXIT_CODE, PromptFlow, PromptInterruptError
 from .menu import MenuChoice, MenuSpec
 from .style import ColorChoice, Tone, paint
 from .text import strip_ansi
-import contextlib
 
 
 class Session:
@@ -132,6 +131,10 @@ class Session:
                 self.print_message("Action cancelled; returned to this menu.", Tone.MUTED)
 
 
-def finish_session(action: Callable[[], None]) -> None:
-    with contextlib.suppress(PromptInterruptError):
+def finish_session(action: Callable[[], None]) -> int:
+    """Return a shell status for a standalone action without hiding handler failures."""
+    try:
         action()
+    except PromptInterruptError:
+        return CANCELLED_EXIT_CODE
+    return 0

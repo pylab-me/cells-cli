@@ -78,10 +78,11 @@ def run_menu(spec: MenuSpec, input: TextIO, output: TextIO, *, color: bool = Fal
         output.write(
             f"  {paint(number, Tone.WARN, bold=True, color=color)}  {pad_to_width(item.label, label_width)}  {paint(item.description, Tone.MUTED, color=color)}\n"
         )
+    navigation = "q/qq=exit" if spec.q_label == "exit" else f"q={spec.q_label} · qq=exit"
     output.write(
         "\n  "
         + paint(
-            f"q={spec.q_label} · qq=exit   |   Select a number or action name",
+            f"{navigation}   |   Select a number or action name",
             Tone.MUTED,
             color=color,
         )

@@ -7,7 +7,7 @@ import sys
 from typing import Any, TextIO
 from .banner import Banner, BannerPolicy, EntryMode
 from .command import CommandSpec, build_command
-from .errors import PromptInterruptError
+from .errors import CANCELLED_EXIT_CODE, PromptInterruptError
 from .menu import MenuItem, MenuSpec
 from .parser import ParserExitError, build_parser
 from .resolver import ResolutionError, load_argument_sources, resolve_arguments
@@ -131,12 +131,14 @@ class App:
                 error_output.write(f"{active.prog}: error: {exc}\n")
                 return 2
             except PromptInterruptError:
-                return 0
+                # Direct commands must not report an aborted operation as success.
+                return CANCELLED_EXIT_CODE
             session.show_banner(mode=EntryMode.MACHINE if machine else EntryMode.DIRECT)
             try:
                 return self._invoke_handler(self._commands[key], resolved, session)
             except PromptInterruptError:
-                return 0
+                # Direct commands must not report an aborted operation as success.
+                return CANCELLED_EXIT_CODE
         session.show_banner(mode=EntryMode.INTERACTIVE)
         menu = MenuSpec(
             self.name,

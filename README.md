@@ -3,14 +3,15 @@
 Developer-first CLI toolkit: declare commands once, use them naturally from argv or an interactive menu.
 Pure Python, line-based, and independent of full-screen terminal UI frameworks.
 
-`pip install cells-cli` · `from cells.cli import App, Argument, Banner, Session` · Python 3.13+
+`pip install cells-cli` · `from cells.cli.app import App` · Python 3.13+
 
 ## Quick start
 
 ```python
 from typing import Annotated
 
-from cells.cli import App, Argument, Banner, Session, parse_human_int
+from cells.cli import Argument, Banner, Session, parse_human_int
+from cells.cli.app import App
 
 app = App("server-kit", banner=Banner("SERVER KIT"), version="0.2.0")
 
@@ -40,6 +41,7 @@ The same handler receives typed values in both modes. Explicit env files and TOM
 configuration are optional; the application never implicitly scans or mutates the environment.
 
 Use `Session`, `Banner`, `MenuSpec` and `Table` independently with your own argument parser.
+Importing `cells.cli` does not load argparse or App; import App explicitly from `cells.cli.app`.
 See [examples](examples/).
 
 ## Behavior
@@ -54,7 +56,8 @@ See [examples](examples/).
   missing values on a TTY. `prompt=False` disables a field's prompt; machine mode disables
   library prompts, banners and color. Help and version do not load configuration.
 - `App.run()` returns 0 for successful navigation, 2 for input failures or the handler's
-  integer exit code. Handler failures propagate. Do not put secrets in displayed defaults.
+  integer exit code; cancellation or EOF in a direct command returns 130. Menu navigation
+  remains successful. Handler failures propagate. Do not put secrets in displayed defaults.
 - `q/back/cancel` leaves an action; `qq/quit/exit` and EOF leave the session.
   Session owns its streams; banners display once, with plain fallback help for non-TTY output.
   AUTO color honors NO_COLOR, CLICOLOR_FORCE, TTY and TERM; explicit policy wins.

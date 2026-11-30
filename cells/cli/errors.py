@@ -3,6 +3,9 @@
 from enum import StrEnum
 
 
+CANCELLED_EXIT_CODE = 130
+
+
 class PromptFlow(StrEnum):
     BACK = "back"
     QUIT_ALL = "quit_all"

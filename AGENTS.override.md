@@ -6,7 +6,8 @@
 - App is the composition root: registration, routing and handler invocation. Command
   declarations own conversion and validation; parser owns argv/help; resolver owns
   parameter sources, precedence and form completion. Presentation owns line-mode I/O
-  and layout. No lower-level module may depend on App.
+  and layout. No lower-level module may depend on App. Importing cells.cli must not
+  load the application or argparse adapter; use cells.cli.app explicitly.
 - Preserve public imports and behavior unless a migration is explicitly approved.
   Keep imports at module scope, no import-time I/O or implicit configuration mutation.
 - Comments explain WHY, ownership, invariants and non-obvious tradeoffs, not syntax.
@@ -20,4 +21,5 @@
   and public contracts. Ruff owns formatting and lint; no duplicated style/inventory
   gates. Ordinary PR CI is read-only, Linux only, using the supplied ruff.toml.
 - Use focused Conventional Commits and feature/fix/refactor/docs/ci branches.
-  Do not bump versions for routine changes or claim checks not actually run.
+  Use __version__ as the single package version source. Do not bump versions for
+  routine changes or claim checks not actually run.

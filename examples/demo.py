@@ -12,6 +12,7 @@ from cells.cli import (
     Session,
     Table,
     Tone,
+    __version__,
     finish_session,
     kv,
 )
@@ -68,12 +69,12 @@ def run_command(command: Command, session: Session) -> None:
             raise ValueError(f"Unknown command: {command.name}")
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description="cells-cli reference application")
     parser.add_argument(
         "--color", choices=list(ColorChoice), type=ColorChoice, default=ColorChoice.AUTO
     )
-    parser.add_argument("--version", action="version", version="0.1.0")
+    parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("status")
     sub.add_parser("doctor")
@@ -85,7 +86,7 @@ def main() -> None:
         banner=Banner(
             "CELLS CLI",
             subtitle="Presentation layer for friendly CLIs",
-            version="0.1.0",
+            version=__version__,
             author="pylab-me",
             style=BannerStyle.BLOCK,
         ),
@@ -94,14 +95,15 @@ def main() -> None:
         value = getattr(args, "value", None)
         if args.command in ("greet", "count") and value is None and not session.interactive:
             parser.error("provide a value in non-interactive mode")
-        finish_session(lambda: run_command(Command(args.command, value), session))
+        return finish_session(lambda: run_command(Command(args.command, value), session))
     elif session.interactive:
         session.show_banner(mode=EntryMode.INTERACTIVE)
         session.run_submenu(MENU, lambda key, current: run_command(Command(key), current))
     else:
         session.show_banner(mode=EntryMode.FALLBACK_HELP)
         parser.print_help(file=session.output)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

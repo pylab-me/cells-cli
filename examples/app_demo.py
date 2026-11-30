@@ -1,13 +1,14 @@
 """One declaration generates argv, help, menu, and parameter prompts."""
 
 from typing import Annotated
-from cells.cli import App, Argument, Banner, BannerStyle, Session, parse_human_int, format_human_int
+from cells.cli import Argument, Banner, BannerStyle, Session, __version__, format_human_int, parse_human_int
+from cells.cli.app import App
 
 app = App(
     "cells-demo",
-    version="0.2.0",
+    version=__version__,
     description="Developer-oriented CLI demo",
-    banner=Banner("CELLS CLI", version="0.2.0", style=BannerStyle.BLOCK),
+    banner=Banner("CELLS CLI", version=__version__, style=BannerStyle.BLOCK),
     config={"server": {"buffer": "64Ki"}},
 )
 

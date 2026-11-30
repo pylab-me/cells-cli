@@ -9,7 +9,7 @@ description = "Developer-oriented CLI command and presentation toolkit"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
-dependencies = ["regex>=2024.11.6"]
+dependencies = ["regex>=2026.11.30"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
@@ -19,7 +19,7 @@ where = ["."]
 include = ["cells.cli", "cells.cli.*"]
 
 [tool.setuptools.dynamic]
-version = {attr = "cells.cli.version.__VERSION__"}
+version = {attr = "cells.cli.version.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

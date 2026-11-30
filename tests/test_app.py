@@ -4,7 +4,6 @@ from typing import Annotated
 import os
 import pytest
 from cells.cli import (
-    App,
     Argument,
     Session,
     Banner,
@@ -21,6 +20,7 @@ from cells.cli import (
     get_env_bool,
     safe_env_int,
 )
+from cells.cli.app import App
 
 
 class TTY(StringIO):
@@ -184,7 +184,8 @@ def test_required_and_machine():
     assert run(app, ["greet"], tty=True, text="Ada\n")[0] == 0
     assert run(app, ["greet", "Ada"])[0] == 0
     assert received == ["Ada", "Ada"]
-    assert run(app, ["greet"], tty=True, text="qq\n")[0] == 0
+    for cancelled in ("q\n", "qq\n", ""):
+        assert run(app, ["greet"], tty=True, text=cancelled)[0] == 130
     assert received == ["Ada", "Ada"]
 
 
@@ -254,3 +255,29 @@ def test_explicit_empty_and_zero_values_win():
     assert received == [("", 0)]
     assert run(app, ["show", "--value", "", "--count", "0"])[0] == 0
     assert received == [("", 0), ("", 0)]
+
+
+def test_direct_handler_cancellation():
+    app = App("demo")
+
+    @app.command("ask")
+    def ask(session: Session):
+        session.ask_text("Name")
+
+    assert run(app, ["ask"], tty=True, text="q\n")[0] == 130
+    assert run(app, ["ask"], tty=True, text="Ada\n")[0] == 0
+
+
+def test_menu_cancel_is_navigation():
+    app = App("demo")
+
+    @app.command("ask")
+    def ask(session: Session):
+        session.ask_text("Name")
+
+    code, out, err = run(app, [], tty=True, text="1\nq\nq\n")
+    assert code == 0
+    assert "Action cancelled" in out
+    assert "q/qq=exit" in out
+    assert "q=exit · qq=exit" not in out
+    assert not err
