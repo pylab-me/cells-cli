@@ -153,20 +153,3 @@ jobs:
               gh release delete-asset rolling "$asset" --yes
             fi
           done < rolling-wheels.txt
-
-  publish-pypi:
-    name: Publish PyPI
-    needs: release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: cells-cli-wheel
-          path: dist
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          packages-dir: dist/

@@ -1,0 +1,84 @@
+name: Publish PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published GitHub release tag (vX.Y.Z)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Retrieve release wheel
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Download versioned release wheel
+        shell: bash
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable release tag (vX.Y.Z)" >&2
+            exit 1
+          fi
+
+          if [[ "$(gh release view "$TAG" --json tagName,isDraft,isPrerelease --jq '(.isDraft | not) and (.isPrerelease | not)')" != true ]]; then
+            echo "A published, stable GitHub release is required" >&2
+            exit 1
+          fi
+
+          gh release download "$TAG" --pattern '*.whl' --dir dist
+
+      - name: Verify wheel identity
+        run: |
+          python3 - <<'PY'
+          import os
+          from email.parser import BytesParser
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheels = list(Path("dist").glob("*.whl"))
+          if len(wheels) != 1:
+              raise SystemExit("Expected exactly one release wheel")
+          with ZipFile(wheels[0]) as wheel:
+              metadata = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]
+              if len(metadata) != 1:
+                  raise SystemExit("Expected exactly one wheel metadata file")
+              package = BytesParser().parsebytes(wheel.read(metadata[0]))
+          if package["Name"] != "cells-cli" or package["Version"] != os.environ["TAG"][1:]:
+              raise SystemExit("Wheel name or version does not match the release")
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pypi-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish wheel to PyPI
+    needs: prepare
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pypi-wheel
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
