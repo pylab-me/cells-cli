@@ -16,7 +16,8 @@ _EMOJI = regex.compile(r"\p{Emoji}")
 
 
 def strip_ansi(value: str) -> str:
-    return _ANSI.sub("", value)
+    # Most terminal text has no escape sequences; avoid the regex engine in that case.
+    return _ANSI.sub("", value) if "\x1b" in value else value
 
 
 def graphemes(value: str) -> list[str]:
@@ -37,6 +38,8 @@ def _character_width(character: str) -> int:
 
 
 def _cell_width(grapheme: str) -> int:
+    if grapheme.isascii() and grapheme.isprintable():
+        return len(grapheme)
     # @AI: A joined emoji, flag or keycap is typically one two-cell glyph.
     # East Asian Width alone cannot describe these multi-codepoint sequences.
     if "\ufe0e" not in grapheme and (
@@ -45,6 +48,8 @@ def _cell_width(grapheme: str) -> int:
         or (grapheme.endswith("\u20e3") and grapheme[0] in "#*0123456789")
     ):
         return 2
+    if len(grapheme) == 1:
+        return _character_width(grapheme)
     return sum(map(_character_width, grapheme))
 
 
@@ -52,6 +57,9 @@ def display_width(value: str) -> int:
     """Estimate terminal cells using Unicode properties and intact grapheme clusters."""
     plain = strip_ansi(value)
     if plain.isascii():
+        # Printable ASCII occupies exactly one cell per character, including spaces.
+        if plain.isprintable():
+            return len(plain)
         return sum(" " <= character <= "~" for character in plain)
     return sum(map(_cell_width, graphemes(plain)))
 

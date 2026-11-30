@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from .style import Tone, paint
-from .text import display_width, pad_to_width, strip_ansi
+from .text import display_width, strip_ansi
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,10 +18,14 @@ def kv(key: object, value: object) -> KvRow:
 
 
 def render_kv_rows(rows: Sequence[KvRow], *, color: bool = False) -> str:
-    width = max((display_width(row.key) for row in rows), default=0)
+    widths = [display_width(row.key) for row in rows]
+    width = max(widths, default=0)
     return "\n".join(
-        f"{pad_to_width(row.key if color else strip_ansi(row.key), width)}  {row.value if color else strip_ansi(row.value)}"
-        for row in rows
+        (row.key if color else strip_ansi(row.key))
+        + " " * (width - actual)
+        + "  "
+        + (row.value if color else strip_ansi(row.value))
+        for row, actual in zip(rows, widths, strict=True)
     )
 
 
@@ -46,19 +50,21 @@ class Table:
         count = len(self.headers)
         # Normalize ragged rows to the declared header width before alignment.
         rows = [self.headers, *(tuple((row + ("",) * count)[:count]) for row in self.rows)]
-        widths = [max(display_width(row[i]) for row in rows) for i in range(count)]
+        # @AI: Measure each cell once per render; a mutable Table must not retain stale widths.
+        measured = [tuple(map(display_width, row)) for row in rows]
+        widths = [max(column) for column in zip(*measured, strict=True)]
 
-        def line(row: Sequence[str]) -> str:
+        def line(row: Sequence[str], cell_widths: tuple[int, ...]) -> str:
             return "  ".join(
-                pad_to_width(cell if color else strip_ansi(cell), width)
-                for cell, width in zip(row, widths, strict=True)
+                (cell if color else strip_ansi(cell)) + " " * (width - actual)
+                for cell, width, actual in zip(row, widths, cell_widths, strict=True)
             )
 
         return "\n".join(
             [
-                paint(line(self.headers), Tone.ACCENT, bold=True, color=color),
+                paint(line(self.headers, measured[0]), Tone.ACCENT, bold=True, color=color),
                 "  ".join("-" * w for w in widths),
-                *(line(row) for row in rows[1:]),
+                *(line(row, sizes) for row, sizes in zip(rows[1:], measured[1:], strict=True)),
             ]
         )
 

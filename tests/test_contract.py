@@ -119,6 +119,9 @@ def test_handler_failure_propagates():
 @pytest.mark.parametrize(
     "value,width",
     [
+        ("", 0),
+        ("plain ASCII 123", 15),
+        ("A\x00\x7fB", 2),
         ("服务器", 6),
         ("ＡＢＣ", 6),
         ("A·Ω", 3),
@@ -230,3 +233,19 @@ def test_run_action_status():
 def test_argument_cli_name():
     assert ArgumentSpec("server_port", int, Argument()).cli_name == "--server-port"
     assert ArgumentSpec("server_port", int, Argument(positional=True)).cli_name == "server_port"
+
+
+def test_table_recomputes_widths_after_mutation():
+    table = Table(["A", "B"])
+    table.add_row(["x"])
+    assert table.render() == "A  B\n-  -\nx   "
+    table.add_row(["你好", "\x1b[32mOK\x1b[0m", "ignored"])
+    expected = "A     B \n----  --\nx       \n你好  OK"
+    assert table.render() == expected
+    assert strip_ansi(table.render(color=True)) == expected
+
+
+def test_kv_rows_preserve_alignment_with_ansi_and_unicode():
+    rows = [kv("\x1b[32m名称\x1b[0m", "a"), kv("x", "\x1b[31mb\x1b[0m")]
+    assert render_kv_rows(rows) == "名称  a\nx     b"
+    assert strip_ansi(render_kv_rows(rows, color=True)) == render_kv_rows(rows)
