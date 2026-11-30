@@ -1,0 +1,75 @@
+"""Explicit dotenv utilities. App resolution never modifies process environment."""
+import os
+import re
+from pathlib import Path
+from .types import TRUTHY_VALUES, parse_human_int
+
+_ENV_LINE_RE = re.compile(r'^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$')
+
+
+def get_env[T](key: str, default: T | None = None) -> str | T | None:
+    return os.getenv(key, '').strip() or default
+
+
+def is_env_true(key: str, default: bool = False) -> bool:
+    return (get_env(key, default=str(default)) or "").lower() in TRUTHY_VALUES
+
+
+def get_env_bool(key: str, default: bool = False) -> bool:
+    return is_env_true(key, default)
+
+
+def safe_env_int(value: str | None, default: int) -> int:
+    try:
+        return parse_human_int(value) if value is not None else default
+    except ValueError:
+        return default
+
+
+def parse_env_file(path: str | Path, *, strict: bool = False) -> dict[str, str]:
+    """Simple KEY=VALUE format, optional export and surrounding quotes; no shell evaluation."""
+    result = {}
+    for lineno, raw in enumerate(Path(path).read_text(encoding='utf-8').splitlines(), 1):
+        if not raw.strip() or raw.lstrip().startswith('#'):
+            continue
+        match = _ENV_LINE_RE.fullmatch(raw)
+        if not match:
+            if strict:
+                raise ValueError(f'{path}:{lineno}: expected KEY=VALUE')
+            continue
+        key, value = match.groups()
+        value = value.strip()
+        if value.startswith(('"', "'")):
+            if len(value) >= 2 and value[0] == value[-1]:
+                value = value[1:-1]
+            elif strict:
+                raise ValueError(f'{path}:{lineno}: unclosed quote')
+        result[key] = value
+    return result
+
+
+def load_env_file(path: str | Path, *, override: bool = False, update_process_env: bool = True, strict: bool = False) -> dict[str, str]:
+    result = parse_env_file(path, strict=strict)
+    if update_process_env:
+        for key, value in result.items():
+            if override or key not in os.environ:
+                os.environ[key] = value
+    return result
+
+
+def find_env_files(root: str | Path = '.', *, patterns: tuple[str, ...] = ('.env', '*.env'), recursive: bool = True) -> list[Path]:
+    root = Path(root)
+    return sorted({path.resolve() for pattern in patterns for path in (root.rglob(pattern) if recursive else root.glob(pattern)) if path.is_file()})
+
+
+def load_env_files(root: str | Path = '.', *, patterns: tuple[str, ...] = ('.env', '*.env'), recursive: bool = True, override: bool = False, update_process_env: bool = True, strict: bool = False) -> dict[str, str]:
+    merged = {}
+    for path in find_env_files(root, patterns=patterns, recursive=recursive):
+        for key, value in parse_env_file(path, strict=strict).items():
+            if override or key not in merged:
+                merged[key] = value
+    if update_process_env:
+        for key, value in merged.items():
+            if override or key not in os.environ:
+                os.environ[key] = value
+    return merged

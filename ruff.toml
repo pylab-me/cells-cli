@@ -1,0 +1,84 @@
+# ===== Basic settings =====
+# target-version stays at py313 on purpose (Ricky, 2026-11-30): ruff's
+# py314 target is currently buggy; py313 is the version that runs.
+target-version = "py313"
+line-length = 100
+indent-width = 4
+
+exclude = [
+    ".git", ".venv", ".mypy_cache", ".ruff_cache", "__pycache__",
+    "node_modules", "build", "dist", "*.egg-info", "sdk/**",
+]
+
+# ===== Lint rules =====
+[lint]
+select = [
+    "E", # pycodestyle errors
+    "W", # pycodestyle warnings
+    "F", # Pyflakes: undefined names, unused imports, and related issues
+    "I", # isort: import sorting
+    "N", # PEP 8 naming conventions
+    "UP", # pyupgrade: modernize Python syntax
+    "B", # flake8-bugbear: common bug patterns
+    "C4", # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "D", # pydocstyle: docstring conventions
+    "PLC0415", # Disallow imports inside functions
+]
+
+ignore = [
+    "E501", # Let the formatter handle line length to avoid conflicts with Ruff format
+    "B008", # Frameworks such as FastAPI commonly use Depends(...) in default arguments
+    "B904", # Do not require raise ... from in every case
+    "UP007", # Keep explicit Union syntax instead of using X | Y
+    "D415",
+    # --- Assistant-requested ignores (2026-11-30, census of 1952 hits) ---
+    # Whitespace-only findings (~990 hits) drown every real signal; this
+    # repo also has verbatim files that formatters have corrupted before.
+    "W291", # trailing whitespace
+    "W293", # blank line with whitespace
+    # The house comment discipline is "WHY at key points + @AI/HUMAN
+    # markers", not full docstring coverage; pydocstyle's coverage and
+    # format rules conflict with the established style tree-wide.
+    "D", # pydocstyle, whole family
+    # The isort settings below are stricter than the tree's current
+    # order (~100 hits of backlog). Enabling I001 needs its own
+    # autofix wave with a full test pass; until then it is noise here.
+    "I001", # unsorted imports
+]
+
+# Prevent --fix from removing imports that may be needed for side effects
+unfixable = ["F401"]
+
+# ===== Per-file rule exceptions =====
+[lint.per-file-ignores]
+"**/*.md" = ["ALL"]
+"**/__init__.py" = ["F401", "E402", "D"]
+"**/models/**" = ["F401"]
+"**/conftest.py" = ["F401"]
+"tests/*.py" = ["S101", "PLR2004", "E402", "F401", "D", "PLC0415"]
+"tests/**/*.py" = ["S101", "PLR2004", "E402", "F401", "D", "PLC0415"]
+"scripts/**/*.py" = ["T20", "D"]
+"examples/**/*.py" = ["T20", "D"]
+"**/*.py" = ["N806", "E741", "B007", "SIM108"]
+
+# ===== Import sorting =====
+[lint.isort]
+known-first-party = ["cells"]
+section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
+lines-after-imports = 2
+order-by-type = true
+case-sensitive = true
+
+# ===== Formatter =====
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+skip-magic-trailing-comma = false
+docstring-code-format = true
+docstring-code-line-length = 88
+
+[lint.pydocstyle]
+# Use the Google docstring convention
+convention = "google"

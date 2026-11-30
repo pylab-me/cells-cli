@@ -1,0 +1,112 @@
+"""A session is the sole owner of presentation input/output policy."""
+from collections.abc import Callable, Mapping, Sequence
+import os
+import sys
+from typing import TextIO
+from . import prompt, menu, render
+from .banner import Banner, BannerPolicy, BannerStyle, EntryMode
+from .errors import PromptFlow, PromptInterrupt
+from .menu import MenuChoice, MenuSpec
+from .style import ColorChoice, Tone, paint
+from .text import strip_ansi
+
+
+class Session:
+    def __init__(self, input: TextIO, output: TextIO, *, color: ColorChoice = ColorChoice.AUTO, banner: Banner | None = None, banner_policy: BannerPolicy = BannerPolicy.AUTO, width: int | None = None):
+        if width is not None and width < 1:
+            raise ValueError("width must be positive")
+        self.input, self.output = input, output
+        self.color_choice = color
+        self.banner, self.banner_policy = banner, banner_policy
+        self.width = width
+        self._banner_shown = False
+
+    @classmethod
+    def stdio(cls, **kwargs) -> 'Session':
+        return cls(sys.stdin, sys.stdout, **kwargs)
+
+    @property
+    def interactive(self) -> bool:
+        return self.input.isatty() and self.output.isatty()
+
+    @property
+    def color(self) -> bool:
+        return self.color_choice.resolve(self.output)
+
+    def terminal_width(self) -> int:
+        if self.width is not None:
+            return self.width
+        try:
+            return max(1, os.get_terminal_size(self.output.fileno()).columns)
+        except (OSError, ValueError, AttributeError):
+            return 80
+
+    def show_banner(self, *, mode: EntryMode) -> bool:
+        """Application entry supplies intent. Machine/version output stays clean."""
+        if self.banner is None or self._banner_shown or self.banner_policy is BannerPolicy.NEVER:
+            return False
+        if mode in (EntryMode.MACHINE, EntryMode.VERSION):
+            return False
+        if self.banner_policy is BannerPolicy.AUTO and mode not in (EntryMode.INTERACTIVE, EntryMode.FALLBACK_HELP):
+            return False
+        # @AI: Use the injected output; never use a hidden stdout channel.
+        plain = mode is EntryMode.FALLBACK_HELP or not self.output.isatty()
+        self.output.write(self.banner.render(color=self.color and not plain, width=self.terminal_width(), style=BannerStyle.PLAIN if plain else None) + "\n")
+        self.output.flush()
+        self._banner_shown = True
+        return True
+
+    def ask_text(self, label: str, default: str | None = None) -> str:
+        return prompt.ask_text(self.input, self.output, label, default)
+
+    def ask_yes_no(self, label: str, default_yes: bool = False) -> bool:
+        return prompt.ask_yes_no(self.input, self.output, label, default_yes)
+
+    def select_one(self, label: str, items: Sequence[str]) -> str:
+        return prompt.select_one(self.input, self.output, label, items)
+
+    def ask_parsed[T](self, label: str, parse: Callable[[str], T], *, default: str | None = None) -> T:
+        return prompt.ask_parsed(self.input, self.output, label, parse, default=default)
+
+    def print_message(self, text: str, tone: Tone = Tone.INFO) -> None:
+        color = self.color
+        self.output.write(paint(text if color else strip_ansi(text), tone, color=color) + "\n")
+
+    def print_section(self, title: str, detail: Sequence[str] = ()) -> None:
+        self.output.write(render.section(title, detail, color=self.color) + "\n")
+
+    def print_table(self, table: render.Table) -> None:
+        if not table.is_empty():
+            self.output.write(table.render(color=self.color) + "\n")
+
+    def print_kv_rows(self, rows: Sequence[render.KvRow]) -> None:
+        if rows:
+            self.output.write(render.render_kv_rows(rows, color=self.color) + "\n")
+
+    def status_badge(self, text: str, mapping: Mapping[str, Tone] | None = None) -> str:
+        return render.status_badge(text, mapping, color=self.color)
+
+    def run_menu(self, spec: MenuSpec) -> MenuChoice:
+        return menu.run_menu(spec, self.input, self.output, color=self.color)
+
+    def run_submenu(self, spec: MenuSpec, action: Callable[[str, 'Session'], None]) -> PromptFlow:
+        while True:
+            choice = self.run_menu(spec)
+            if choice.flow is not None:
+                return choice.flow
+            assert choice.key is not None
+            item = next(item for item in spec.items if item.key == choice.key)
+            self.print_section(f"{spec.title} / {item.label}", (item.description,) if item.description else ())
+            try:
+                action(choice.key, self)
+            except PromptInterrupt as interrupt:
+                if interrupt.flow is PromptFlow.QUIT_ALL:
+                    return interrupt.flow
+                self.print_message("Action cancelled; returned to this menu.", Tone.MUTED)
+
+
+def finish_session(action: Callable[[], None]) -> None:
+    try:
+        action()
+    except PromptInterrupt:
+        pass

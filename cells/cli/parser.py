@@ -1,0 +1,92 @@
+"""Argparse adapter. Missing values are kept missing for the resolver."""
+import argparse
+from collections.abc import Sequence
+from typing import TextIO
+from .command import CommandSpec
+
+
+class ParserExit(Exception):
+    def __init__(self, status: int):
+        self.status = status
+
+
+class VersionAction(argparse.Action):
+    def __init__(self, option_strings, dest, *, version, **kwargs):
+        super().__init__(option_strings, dest, nargs=0, **kwargs)
+        self.version = version
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        parser.output.write(self.version + "\n")
+        parser.exit()
+
+
+class Parser(argparse.ArgumentParser):
+    def __init__(self, *args, output: TextIO, error_output: TextIO, **kwargs):
+        self.output, self.error_output = output, error_output
+        super().__init__(*args, allow_abbrev=False, **kwargs)
+
+    def print_help(self, file=None):
+        super().print_help(self.output if file is None else file)
+
+    def print_usage(self, file=None):
+        super().print_usage(self.output if file is None else file)
+
+    def _print_message(self, message, file=None):
+        if message:
+            (self.output if file is None else file).write(message)
+
+    def exit(self, status=0, message=None):
+        if message:
+            (self.error_output if status else self.output).write(message)
+        raise ParserExit(status)
+
+    def error(self, message):
+        self.print_usage(self.error_output)
+        self.exit(2, f'{self.prog}: error: {message}\n')
+
+
+def build_parser(name: str, description: str, version: str, commands: Sequence[CommandSpec], output: TextIO, error_output: TextIO) -> Parser:
+    from functools import partial
+    factory = partial(Parser, output=output, error_output=error_output)
+    root = factory(prog=name, description=description)
+    root.add_argument('--version', action=VersionAction, version=version or name, help='show program version and exit')
+    root.add_argument('--color', choices=('auto', 'always', 'never'), default=argparse.SUPPRESS)
+    root.set_defaults(_active_parser=root)
+    groups = {(): root}
+    subparsers = {}
+    for command in commands:
+        parent = ()
+        parts = command.name.split()
+        for i, part in enumerate(parts, 1):
+            path = tuple(parts[:i])
+            if path not in groups:
+                if parent not in subparsers:
+                    subparsers[parent] = groups[parent].add_subparsers(parser_class=factory, metavar='COMMAND')
+                leaf = i == len(parts)
+                child = subparsers[parent].add_parser(part, help=command.description if leaf else f'{part} commands', description=command.description if leaf else None)
+                child.set_defaults(_active_parser=child)
+                groups[path] = child
+            parent = path
+        parser = groups[parent]
+        parser.set_defaults(_command=command.name)
+        for spec in command.arguments:
+            a = spec.argument
+            details = [a.help] if a.help else []
+            if a.env:
+                details.append(f'env: {a.env}')
+            if a.config:
+                details.append(f'config: {a.config}')
+            from .command import MISSING
+            if a.default is not MISSING:
+                details.append(f'default: {a.default}')
+            if a.choices:
+                details.append('choices: ' + ', '.join(map(str, a.choices)))
+            kwargs = dict(default=argparse.SUPPRESS, help='; '.join(details))
+            if a.positional:
+                parser.add_argument(spec.name, nargs='?', **kwargs)
+            else:
+                flags = [spec.flag] + ([a.short] if a.short else [])
+                if spec.annotation is bool:
+                    kwargs['action'] = argparse.BooleanOptionalAction
+                parser.add_argument(*flags, dest=spec.name, **kwargs)
+    return root

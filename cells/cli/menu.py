@@ -1,0 +1,84 @@
+"""One declaration model for static and runtime menus."""
+from dataclasses import dataclass
+from collections.abc import Sequence
+from .errors import PromptFlow, PromptInterrupt
+from .prompt import parse_prompt_flow, read_line
+from .render import section
+from .style import Tone, paint
+from .text import display_width, pad_to_width
+from typing import TextIO
+
+
+def _normalize(value: str) -> str:
+    return value.strip().casefold()
+
+
+@dataclass(frozen=True, slots=True)
+class MenuItem:
+    number: str
+    key: str
+    label: str
+    description: str = ""
+    aliases: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "aliases", tuple(self.aliases))
+
+
+@dataclass(frozen=True, slots=True)
+class MenuSpec:
+    title: str
+    items: Sequence[MenuItem]
+    subtitle_lines: tuple[str, ...] = ()
+    q_label: str = "back"
+    invalid_hint: str = "Unknown selection; enter a number or action name."
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "items", tuple(self.items))
+        object.__setattr__(self, "subtitle_lines", tuple(self.subtitle_lines))
+        self.lookup()
+
+    def lookup(self) -> dict[str, str]:
+        index: dict[str, str] = {}
+        keys: set[str] = set()
+        for item in self.items:
+            if _normalize(item.key) in keys:
+                raise ValueError(f"Duplicate menu key: {item.key!r}")
+            keys.add(_normalize(item.key))
+            for raw in (item.number, item.key, item.label, *item.aliases):
+                token = _normalize(raw)
+                if not token or parse_prompt_flow(token) is not None:
+                    raise ValueError(f"Empty or reserved menu token: {raw!r}")
+                if token in index and index[token] != item.key:
+                    raise ValueError(f"Ambiguous menu token: {raw!r}")
+                index[token] = item.key
+        return index
+
+
+@dataclass(frozen=True, slots=True)
+class MenuChoice:
+    key: str | None = None
+    flow: PromptFlow | None = None
+
+    def __post_init__(self) -> None:
+        if (self.key is None) == (self.flow is None):
+            raise ValueError("exactly one of key and flow is required")
+
+
+def run_menu(spec: MenuSpec, input: TextIO, output: TextIO, *, color: bool = False) -> MenuChoice:
+    index = spec.lookup()
+    output.write(section(spec.title, spec.subtitle_lines, color=color) + "\n")
+    number_width = max((display_width(i.number) for i in spec.items), default=1)
+    label_width = max((display_width(i.label) for i in spec.items), default=0)
+    for item in spec.items:
+        number = " " * (number_width - display_width(item.number)) + item.number
+        output.write(f"  {paint(number, Tone.WARN, bold=True, color=color)}  {pad_to_width(item.label, label_width)}  {paint(item.description, Tone.MUTED, color=color)}\n")
+    output.write("\n  " + paint(f"q={spec.q_label} · qq=exit   |   Select a number or action name", Tone.MUTED, color=color) + "\n")
+    while True:
+        try:
+            token = _normalize(read_line(input, output, "Select: "))
+        except PromptInterrupt as interrupt:
+            return MenuChoice(flow=interrupt.flow)
+        if token in index:
+            return MenuChoice(key=index[token])
+        output.write(paint(spec.invalid_hint, Tone.WARN, color=color) + "\n")
