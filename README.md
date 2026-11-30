@@ -40,7 +40,34 @@ The same handler receives typed values in both modes. Explicit env files and TOM
 configuration are optional; the application never implicitly scans or mutates the environment.
 
 Use `Session`, `Banner`, `MenuSpec` and `Table` independently with your own argument parser.
-See [examples](examples/) and the [CLI contract](docs/contracts/CLI-CONTRACT.md).
+See [examples](examples/).
+
+## Behavior
+
+- Commands support scalar options, short aliases, positionals, nested paths, boolean flags,
+  choices and custom converters/validators. Repeated or collection arguments, password
+  masking, shell completion and built-in JSON output are not provided.
+- Value precedence: argv > process environment > explicitly listed dotenv files (last wins)
+  > TOML or mapping > default. Empty, false and zero are present values. Invalid winning
+  values fail rather than falling through. Every source uses the same conversion and validation.
+- Menus edit resolved values; Enter keeps the typed value. Direct commands prompt only for
+  missing values on a TTY. `prompt=False` disables a field's prompt; machine mode disables
+  library prompts, banners and color. Help and version do not load configuration.
+- `App.run()` returns 0 for successful navigation, 2 for input failures or the handler's
+  integer exit code. Handler failures propagate. Do not put secrets in displayed defaults.
+- `q/back/cancel` leaves an action; `qq/quit/exit` and EOF leave the session.
+  Session owns its streams; banners display once, with plain fallback help for non-TTY output.
+  AUTO color honors NO_COLOR, CLICOLOR_FORCE, TTY and TERM; explicit policy wins.
+- Text layout uses Unicode grapheme boundaries and estimated terminal cell widths.
+  Wrapping and truncation return plain text; apply styling afterward. Terminal rendering
+  may differ, and callers must sanitize untrusted control characters.
+
+Dotenv supports KEY=VALUE, optional export, surrounding quotes and full-line comments,
+not shell evaluation or interpolation. App uses strict parsing without mutating the
+environment; standalone load helpers may mutate it unless `update_process_env=False`.
+`parse_human_int` supports decimal K/M/G/T/P and binary Ki/Mi/Gi/Ti/Pi with exact
+string arithmetic; fractional values truncate toward zero. `format_human_int` is
+approximate display, not serialization.
 
 ## Development
 

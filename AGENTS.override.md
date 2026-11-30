@@ -12,10 +12,10 @@
 - Comments explain WHY, ownership, invariants and non-obvious tradeoffs, not syntax.
   Use meaningful docstrings for public APIs and selective `# @AI:` / `# @Human:`
   markers for genuinely attributable durable decisions. Do not add boilerplate.
-- README is a short user guide; docs/README.md is the index; docs/contracts contains
-  current versionless normative contracts, and docs/adr only accepted durable decisions.
-  Do not commit drafts, roadmaps, verification ledgers, audit notes or migration diaries
-  as release documentation. Delete obsolete notes rather than moving them.
+- README owns the concise user guide and essential behavior contracts. Keep detailed
+  invariants near their implementation and in behavioral tests. Do not create a docs/
+  hierarchy, separate contracts or ADRs without a demonstrated need. Delete redundant
+  descriptions, drafts, roadmaps, verification ledgers and temporary notes.
 - Keep tests behavioral: verify input, output, failure paths, source priority, navigation
   and public contracts. Ruff owns formatting and lint; no duplicated style/inventory
   gates. Ordinary PR CI is read-only, Linux only, using the supplied ruff.toml.
