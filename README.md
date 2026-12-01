@@ -121,6 +121,61 @@ The presentation API can be used independently of `App`, without loading argpars
 | `run_action()` | Normalize standalone callback exit status. |
 | `display_width()`, `wrap_text()`, `truncate_middle()` | Unicode-aware terminal text layout. |
 
+### Banner styles
+
+Choose one of three built-in layouts, or supply your own multiline artwork. All four styles are available through `BannerStyle`. `COMPACT` is the default.
+
+```python
+from cells.cli import Banner, BannerStyle, Tone
+
+for style in BannerStyle:
+    banner = Banner(
+        "SERVER",
+        subtitle="Service console",
+        version="1.0.0",
+        style=style,
+        tone=Tone.ACCENT,
+        artwork="==> SERVER <==\n    [ CLI ]" if style is BannerStyle.CUSTOM else None,
+    )
+    print(banner.render(width=40, color=False))
+```
+
+**`BannerStyle.PLAIN`** — Plain text.
+
+```text
+SERVER v1.0.0
+Service console
+```
+
+**`BannerStyle.COMPACT` (default)** — Left-hand accent.
+
+```text
+│ SERVER v1.0.0
+│ Service console
+```
+
+**`BannerStyle.BLOCK`** — Boxed identity.
+
+```text
+┌─────────────────┐
+│ SERVER v1.0.0   │
+│ Service console │
+└─────────────────┘
+```
+
+**`BannerStyle.CUSTOM`** — User-defined artwork followed by identity.
+
+```text
+==> SERVER <==
+    [ CLI ]
+SERVER v1.0.0
+Service console
+```
+
+Customize the title, subtitle, version, author, description and metadata independently of layout. `tone` selects a semantic ANSI color when enabled (plain output is unstyled); custom artwork is supplied as a string, not a new layout engine. ANSI escapes in artwork are stripped. Artwork wider than the requested terminal width falls back to `COMPACT`; widths below eight cells use plain text.
+
+Pass a `Banner` to `App` or `Session`, or call `render()` directly for standalone output.
+
 Automatic color respects `NO_COLOR`, `CLICOLOR_FORCE`, TTY and `TERM`. Text layout preserves Unicode grapheme clusters and estimates terminal cell widths. Sanitize untrusted control characters before rendering. The toolkit targets line-based interfaces and scalar arguments; full-screen interfaces, shell completion, password masking and repeated/collection arguments are outside its supported feature set.
 
 See [examples](examples/) for command applications and standalone presentation.

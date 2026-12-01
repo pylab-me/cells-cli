@@ -1,0 +1,233 @@
+name: Delivery
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (optional; defaults to the selected ref)'
+        type: string
+      publish_pypi:
+        description: 'Publish to PyPI'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 'CI: BUILD'
+    runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.version.outputs.source }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      changed: ${{ steps.version.outputs.changed }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      reused: ${{ steps.artifact.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install packaging
+      - name: Resolve version and source
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        shell: bash
+        run: |
+          normalize() { python -c 'import sys; from packaging.version import Version; print(Version(sys.argv[1]))' "$1"; }
+          read_version() { python -c "import runpy; print(runpy.run_path('cells/cli/version.py')['__version__'])"; }
+          version=$(normalize "$(read_version)")
+          tag=rolling
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            version=$(normalize "$tag")
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version=$(normalize "${REQUESTED:-$version}")
+            if [[ "$tag" == rolling ]] || [[ "$(normalize "$tag")" != "$version" ]]; then
+              tag="v$version"
+            fi
+          fi
+          mkdir -p delivery
+          : > delivery/version.patch
+          if [[ "$tag" != rolling ]]; then
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              git checkout --detach "refs/tags/$tag"
+            fi
+            # The release version belongs to the wheel, not to the immutable tag's source tree.
+            sed -i "s/^__version__ = .*/__version__ = \"$version\"/" cells/cli/version.py
+            if [[ "$GITHUB_REF_TYPE" == branch ]] && ! git show-ref --verify --quiet "refs/tags/$tag"; then
+              git diff -- cells/cli/version.py > delivery/version.patch
+            fi
+          fi
+          [[ "$(normalize "$(read_version)")" == "$version" ]]
+          echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "changed=$([[ -s delivery/version.patch ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$(python -c 'import sys; from packaging.version import Version; print(str(sys.argv[1] == "rolling" or Version(sys.argv[2]).is_prerelease).lower())' "$tag" "$version")" >> "$GITHUB_OUTPUT"
+      - name: Reuse released wheel when available
+        id: artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          if [[ "$TAG" != rolling ]] && git show-ref --verify --quiet "refs/tags/$TAG" && gh release view "$TAG" --json isDraft,assets > release.json; then
+            if jq -e '(.isDraft | not) and (.assets | any(.name | endswith(".whl")))' release.json > /dev/null; then
+              gh release download "$TAG" --pattern '*.whl' --dir delivery/dist
+              echo 'reused=true' >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Test Python 3.13 and lint
+        if: steps.artifact.outputs.reused != 'true'
+        run: |
+          python -m pip install -e '.[test]' ruff
+          ruff check .
+          ruff format --check .
+          python -m pytest -q
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Test Python 3.14 and build wheel
+        if: steps.artifact.outputs.reused != 'true'
+        run: |
+          python -m pip install -e '.[test]' build
+          python -m pytest -q
+          python -m build --wheel --outdir delivery/dist
+      - name: Verify installed wheel
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python -m pip install twine
+          python -m twine check delivery/dist/*.whl
+          python -m venv "$RUNNER_TEMP/wheel-check"
+          "$RUNNER_TEMP/wheel-check/bin/python" -m pip install delivery/dist/*.whl
+          cd "$RUNNER_TEMP"
+          wheel-check/bin/python -I - <<'PY'
+          import os
+          import runpy
+          from importlib.metadata import version
+          from pathlib import Path
+          from cells.cli import __version__
+          from cells.cli.app import App
+
+          source = Path(os.environ['GITHUB_WORKSPACE']) / 'cells/cli/version.py'
+          assert version('cells-cli') == os.environ['VERSION']
+          assert __version__ == runpy.run_path(str(source))['__version__']
+          app = App('smoke')
+          @app.command()
+          def check():
+              return 0
+          assert app.run(['check'], machine=True) == 0
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cells-cli-delivery
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 7
+
+  github:
+    name: 'REL: github'
+    needs: build
+    if: github.event_name != 'pull_request' && needs.build.outputs.reused != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.build.outputs.source }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: cells-cli-delivery
+          path: ${{ runner.temp }}/delivery
+      - name: Commit version and tag
+        id: tag
+        shell: bash
+        run: |
+          patch="$RUNNER_TEMP/delivery/version.patch"
+          if [[ -s "$patch" ]]; then
+            git apply "$patch"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add cells/cli/version.py
+            git commit -m "chore: release $TAG"
+          fi
+          source=$(git rev-parse HEAD)
+          if [[ "$TAG" == rolling ]]; then
+            [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$source" ]] || exit 0
+            git tag --force rolling "$source"
+            git push --force origin refs/tags/rolling
+          else
+            if git show-ref --verify --quiet "refs/tags/$TAG"; then
+              [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" == "$source" ]]
+            else
+              git tag "$TAG" "$source"
+            fi
+            if [[ -s "$patch" ]]; then
+              git push --atomic origin "HEAD:$GITHUB_REF" "refs/tags/$TAG"
+            else
+              git push origin "refs/tags/$TAG"
+            fi
+          fi
+          echo "source=$source" >> "$GITHUB_OUTPUT"
+      - if: steps.tag.outputs.source != ''
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.build.outputs.tag }}
+          target_commitish: ${{ steps.tag.outputs.source }}
+          body: cells-cli ${{ needs.build.outputs.version }} wheel built from ${{ steps.tag.outputs.source }} with the release version applied during build.
+          files: ${{ runner.temp }}/delivery/dist/*.whl
+          fail_on_unmatched_files: true
+          overwrite_files: ${{ needs.build.outputs.tag == 'rolling' }}
+          prerelease: ${{ needs.build.outputs.prerelease == 'true' }}
+          make_latest: ${{ needs.build.outputs.prerelease != 'true' }}
+      - if: needs.build.outputs.tag == 'rolling' && steps.tag.outputs.source != ''
+        run: |
+          gh release view rolling --json assets --jq '.assets[].name | select(endswith(".whl"))' > rolling-wheels.txt
+          while IFS= read -r asset; do
+            if [ ! -f "$RUNNER_TEMP/delivery/dist/$asset" ]; then
+              gh release delete-asset rolling "$asset" --yes
+            fi
+          done < rolling-wheels.txt
+
+  pypi:
+    name: 'REL: PYPI'
+    needs: [build, github]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' && inputs.publish_pypi &&
+      needs.build.result == 'success' &&
+      (needs.build.outputs.changed != 'true' || needs.github.result == 'success')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: cells-cli-delivery
+          path: delivery
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ vars.PYPI_AUTH_MODE != 'oidc' && secrets.PYPI_API_TOKEN || '' }}
+          packages-dir: delivery/dist/
