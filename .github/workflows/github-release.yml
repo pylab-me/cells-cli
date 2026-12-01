@@ -1,0 +1,69 @@
+name: GitHub Release
+
+on:
+  workflow_call:
+    inputs:
+      source:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: true
+      prerelease:
+        type: boolean
+        required: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      SOURCE: ${{ inputs.source }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: cells-cli-wheel
+          path: dist
+      - name: Resolve immutable or rolling tag
+        id: tag
+        shell: bash
+        run: |
+          if [[ "$TAG" == rolling ]]; then
+            [[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$SOURCE" ]] || exit 0
+            git tag --force rolling "$SOURCE"
+            git push --force origin refs/tags/rolling
+          elif git show-ref --verify --quiet "refs/tags/$TAG"; then
+            [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" == "$SOURCE" ]] || {
+              echo 'Existing release tag points to a different commit.' >&2; exit 1;
+            }
+          else
+            git tag "$TAG" "$SOURCE"
+            git push origin "refs/tags/$TAG"
+          fi
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - if: steps.tag.outputs.ready == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: ${{ inputs.source }}
+          body: cells-cli wheel built from commit ${{ inputs.source }}.
+          files: dist/*.whl
+          fail_on_unmatched_files: true
+          overwrite_files: ${{ inputs.tag == 'rolling' }}
+          prerelease: ${{ inputs.prerelease }}
+          make_latest: ${{ !inputs.prerelease }}
+      - if: inputs.tag == 'rolling' && steps.tag.outputs.ready == 'true'
+        run: |
+          gh release view rolling --json assets --jq '.assets[].name | select(endswith(".whl"))' > rolling-wheels.txt
+          while IFS= read -r asset; do
+            if [ ! -f "dist/$asset" ]; then
+              gh release delete-asset rolling "$asset" --yes
+            fi
+          done < rolling-wheels.txt
