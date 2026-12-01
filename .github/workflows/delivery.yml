@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       source: ${{ steps.version.outputs.source }}
+      version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
       changed: ${{ steps.version.outputs.changed }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -49,25 +50,31 @@ jobs:
         run: |
           normalize() { python -c 'import sys; from packaging.version import Version; print(Version(sys.argv[1]))' "$1"; }
           read_version() { python -c "import runpy; print(runpy.run_path('cells/cli/version.py')['__version__'])"; }
-          current=$(normalize "$(read_version)")
-          version=$(normalize "${REQUESTED:-$current}")
+          version=$(normalize "$(read_version)")
           tag=rolling
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             tag="$GITHUB_REF_NAME"
-            [[ "$(normalize "$tag")" == "$version" ]]
-          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            tag="v$version"
-            if git show-ref --verify --quiet "refs/tags/$tag"; then
-              git checkout --detach "refs/tags/$tag"
-            elif [[ "$current" != "$version" ]]; then
-              sed -i "s/^__version__ = .*/__version__ = \"$version\"/" cells/cli/version.py
+            version=$(normalize "$tag")
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version=$(normalize "${REQUESTED:-$version}")
+            if [[ "$tag" == rolling ]] || [[ "$(normalize "$tag")" != "$version" ]]; then
+              tag="v$version"
             fi
           fi
-          [[ "$(normalize "$(read_version)")" == "$version" ]] || {
-            echo 'Tag and source version differ; existing tags are not moved.' >&2; exit 1;
-          }
           mkdir -p delivery
-          git diff -- cells/cli/version.py > delivery/version.patch
+          : > delivery/version.patch
+          if [[ "$tag" != rolling ]]; then
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              git checkout --detach "refs/tags/$tag"
+            fi
+            # The release version belongs to the wheel, not to the immutable tag's source tree.
+            sed -i "s/^__version__ = .*/__version__ = \"$version\"/" cells/cli/version.py
+            if [[ "$GITHUB_REF_TYPE" == branch ]] && ! git show-ref --verify --quiet "refs/tags/$tag"; then
+              git diff -- cells/cli/version.py > delivery/version.patch
+            fi
+          fi
+          [[ "$(normalize "$(read_version)")" == "$version" ]]
           echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -189,7 +196,7 @@ jobs:
         with:
           tag_name: ${{ needs.build.outputs.tag }}
           target_commitish: ${{ steps.tag.outputs.source }}
-          body: cells-cli wheel built from ${{ steps.tag.outputs.source }}.
+          body: cells-cli ${{ needs.build.outputs.version }} wheel built from ${{ steps.tag.outputs.source }} with the release version applied during build.
           files: ${{ runner.temp }}/delivery/dist/*.whl
           fail_on_unmatched_files: true
           overwrite_files: ${{ needs.build.outputs.tag == 'rolling' }}
