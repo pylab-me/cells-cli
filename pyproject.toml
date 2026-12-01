@@ -5,11 +5,44 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cells-cli"
 dynamic = ["version"]
-description = "Declarative CLI toolkit for typed commands, interactive terminal interfaces, and native asyncio support"
+description = "Declarative CLI toolkit with typed commands, interactive terminal interfaces, and native asyncio support"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["regex>=2026.11.30"]
+
+authors = [
+    { name = "PYLAB", email = "pylab.me@gmail.com" }
+]
+
+keywords = [
+    "cli",
+    "terminal",
+    "asyncio",
+    "command-line",
+    "interactive",
+    "declarative",
+]
+
+classifiers = [
+    "Intended Audience :: Developers",
+    "Environment :: Console",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Framework :: AsyncIO",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Terminals",
+]
+
+[project.urls]
+Homepage = "https://github.com/pylab-me/cells-cli"
+Documentation = "https://github.com/pylab-me/cells-cli#readme"
+Issues = "https://github.com/pylab-me/cells-cli/issues"
+Source = "https://github.com/pylab-me/cells-cli"
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
