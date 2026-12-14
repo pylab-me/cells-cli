@@ -110,7 +110,13 @@ def _prompt_argument(spec: ArgumentSpec, value: Any, session: Session) -> Any:
     label = spec.label
     if spec.argument.choices:
         label += " (" + "/".join(map(str, spec.argument.choices)) + ")"
-    suffix = "" if value is MISSING else f" [{value}]"
+    if spec.is_collection:
+        # [] is the explicit empty collection; Enter keeps the current value,
+        # so empty text alone cannot mean both. A lone "-" could be a real
+        # element (e.g. a filename), [] cannot be mistaken for one element
+        # in comma-separated input.
+        label += " (comma-separated, [] = empty)"
+    suffix = "" if value is MISSING else f" [{spec.display(value)}]"
     while True:
         text = read_prompt_input(session.input, session.output, f"{label}{suffix}: ")
         # @AI: Enter preserves the validated typed value; converting its display text
@@ -120,6 +126,8 @@ def _prompt_argument(spec: ArgumentSpec, value: Any, session: Session) -> Any:
         try:
             if not text:
                 raise ValueError("a value is required")
+            if spec.is_collection and text == "[]":
+                return spec.convert([])
             return spec.convert(text)
         except (ValueError, TypeError) as exc:
             session.print_message(

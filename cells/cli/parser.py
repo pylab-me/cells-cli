@@ -30,6 +30,21 @@ class VersionAction(argparse.Action):
         parser.exit()
 
 
+class CollectionAction(argparse.Action):
+    """Collect one nargs="+" occurrence; repeated flags are an input error.
+
+    @AI: One input shape only -- values accumulate within a single flag
+    occurrence (--formats csv parquet), never across repeated flags, so the
+    winning value is never ambiguous.
+    """
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        """Store the collected values, rejecting a second flag occurrence."""
+        if hasattr(namespace, self.dest):
+            parser.error(f"argument {option_string}: may only be given once")
+        setattr(namespace, self.dest, list(values))
+
+
 class Parser(argparse.ArgumentParser):
     """Adapt argparse to explicit streams and application-owned exit handling."""
 
@@ -109,21 +124,34 @@ def build_parser(
         for spec in command.arguments:
             a = spec.argument
             details = [a.help] if a.help else []
+            if spec.is_collection:
+                details.append("multiple values; comma-separated in env/config/prompt")
             if a.env:
                 details.append(f"env: {a.env}")
             if a.config:
                 details.append(f"config: {a.config}")
             if a.default is not MISSING:
-                details.append(f"default: {a.default}")
+                details.append(f"default: {spec.display(a.default)}")
             if a.choices:
                 details.append("choices: " + ", ".join(map(str, a.choices)))
             # @AI: Preserve absence so lower-priority configuration remains visible.
             kwargs = {"default": argparse.SUPPRESS, "help": "; ".join(details)}
             if a.positional:
-                parser.add_argument(spec.name, nargs="?", **kwargs)
+                if spec.is_collection:
+                    # nargs="*" + SUPPRESS keeps absence visible to the resolver,
+                    # so env/config/default/prompt still apply and a required
+                    # collection is enforced there; argv presence means >= 1 value.
+                    kwargs["metavar"] = spec.name.upper()
+                    parser.add_argument(spec.name, nargs="*", **kwargs)
+                else:
+                    parser.add_argument(spec.name, nargs="?", **kwargs)
             else:
                 flags = [spec.cli_name] + ([a.short] if a.short else [])
-                if spec.annotation is bool:
+                if spec.is_collection:
+                    kwargs["action"] = CollectionAction
+                    kwargs["nargs"] = "+"
+                    kwargs["metavar"] = spec.name.upper()
+                elif spec.annotation is bool:
                     kwargs["action"] = argparse.BooleanOptionalAction
                 parser.add_argument(*flags, dest=spec.name, **kwargs)
     return root

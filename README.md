@@ -176,7 +176,17 @@ Customize the title, subtitle, version, author, description and metadata indepen
 
 Pass a `Banner` to `App` or `Session`, or call `render()` directly for standalone output.
 
-Automatic color respects `NO_COLOR`, `CLICOLOR_FORCE`, TTY and `TERM`. Text layout preserves Unicode grapheme clusters and estimates terminal cell widths. Sanitize untrusted control characters before rendering. The toolkit targets line-based interfaces and scalar arguments; full-screen interfaces, shell completion, password masking and repeated/collection arguments are outside its supported feature set.
+Automatic color respects `NO_COLOR`, `CLICOLOR_FORCE`, TTY and `TERM`. Text layout preserves Unicode grapheme clusters and estimates terminal cell widths. Sanitize untrusted control characters before rendering. The toolkit targets line-based interfaces; full-screen interfaces, shell
+completion and password masking are outside its supported feature set.
+Collection parameters use `list[X]` or `tuple[X, ...]` annotations:
+`--formats csv parquet` collects values until the next flag (repeating the
+flag is an error, so put positionals first or separate with `--`), and a
+collection positional must be declared last. `parse=` and `choices` apply
+per element, `validate=` receives the whole collection. Source precedence
+is unchanged; env/dotenv and string config/default values are
+comma-separated (empty string is the empty collection, a present value),
+config/default may be native lists, and prompts edit comma-separated text
+with `[]` for the empty collection.
 
 See [examples](examples/) for command applications and standalone presentation.
 

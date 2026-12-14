@@ -1,6 +1,7 @@
 """One declaration generates argv, help, menu, and parameter prompts."""
 
 import asyncio
+from pathlib import Path
 from typing import Annotated
 
 from cells.cli import (
@@ -50,6 +51,18 @@ def start(
 @app.command("greet", description="Greet someone")
 def greet(session: Session, name: Annotated[str, Argument(positional=True)]):
     session.print_message(f"Hello, {name}.")
+
+
+@app.command("export", description="Export files in one or more formats")
+def export(
+    session: Session,
+    formats: Annotated[
+        list[str],
+        Argument(choices=("csv", "parquet"), env="EXPORT_FORMATS", default=["csv"]),
+    ],
+    files: Annotated[list[Path], Argument(positional=True, parse=Path, default=[])],
+):
+    session.print_message(f"formats={formats} files={files}")
 
 
 @app.command("refresh", description="Demonstrate a native async handler")
