@@ -1,6 +1,5 @@
 import os
 from io import StringIO
-from pathlib import Path
 from typing import Annotated
 
 import pytest
@@ -371,3 +370,76 @@ def test_invalid_source_order(source_order):
 def test_source_order_requires_tuple():
     with pytest.raises(TypeError, match="source_order"):
         App("demo", source_order=["cli", "env", "default"])
+
+
+def test_default_command_single_command_root_arguments():
+    app = App("backup", version="1.0", default_command="run")
+    received = []
+
+    @app.command("run", description="Run a backup")
+    def run_backup(
+        path: str = Argument(positional=True, default="."),
+        keep: int = Argument(default=7),
+    ):
+        received.append((path, keep))
+        return 1
+
+    # Zero arguments run the command, interactively or not: no menu, no help.
+    assert run(app, [])[0] == 1
+    assert run(app, [], tty=True)[0] == 1
+    # Options and positionals live on the root parser.
+    assert run(app, ["/data", "--keep", "3"])[0] == 1
+    assert received == [(".", 7), (".", 7), ("/data", 3)]
+    # Help and version stay parser exits; the handler does not run.
+    code, out, _ = run(app, ["--help"])
+    assert code == 0 and "--keep" in out
+    assert run(app, ["--version"]) == (0, "1.0\n", "")
+    assert len(received) == 3
+    # Unknown root options are usage errors, not a menu fallback.
+    assert run(app, ["--bogus"])[0] == 2
+
+
+def test_default_command_multi_command_bare_invocation():
+    app = App("demo", default_command="status")
+    received = []
+
+    @app.command("status")
+    def status():
+        received.append("status")
+
+    @app.command("deploy")
+    def deploy():
+        received.append("deploy")
+
+    # Bare invocation dispatches the default even on a terminal.
+    assert run(app, [], tty=True)[0] == 0
+    assert run(app, [])[0] == 0
+    # Explicit subcommands keep working.
+    assert run(app, ["deploy"])[0] == 0
+    assert run(app, ["status"])[0] == 0
+    assert received == ["status", "status", "deploy", "status"]
+
+
+def test_default_command_machine_missing_required_is_usage_error():
+    app = App("backup", default_command="run")
+    received = []
+
+    @app.command("run")
+    def run_backup(path: str = Argument(positional=True)):
+        received.append(path)
+
+    assert run(app, [], machine=True)[0] == 2
+    assert not received
+    assert run(app, ["/data"], machine=True)[0] == 0
+    assert received == ["/data"]
+
+
+def test_default_command_must_be_registered():
+    app = App("demo", default_command="missing")
+
+    @app.command("status")
+    def status():
+        pass
+
+    with pytest.raises(ValueError, match="default_command"):
+        run(app, [])

@@ -79,6 +79,43 @@ class Parser(argparse.ArgumentParser):
         self.exit(2, f"{self.prog}: error: {message}\n")
 
 
+def _add_arguments(parser: Parser, command: CommandSpec) -> None:
+    """Add one command's arguments to a parser, preserving absence."""
+    for spec in command.arguments:
+        a = spec.argument
+        details = [a.help] if a.help else []
+        if spec.is_collection:
+            details.append("multiple values; comma-separated in env/config/prompt")
+        if a.env:
+            details.append(f"env: {a.env}")
+        if a.config:
+            details.append(f"config: {a.config}")
+        if a.default is not MISSING:
+            details.append(f"default: {spec.display(a.default)}")
+        if a.choices:
+            details.append("choices: " + ", ".join(map(str, a.choices)))
+        # @AI: Preserve absence so lower-priority configuration remains visible.
+        kwargs = {"default": argparse.SUPPRESS, "help": "; ".join(details)}
+        if a.positional:
+            if spec.is_collection:
+                # nargs="*" + SUPPRESS keeps absence visible to the resolver,
+                # so env/config/default/prompt still apply and a required
+                # collection is enforced there; argv presence means >= 1 value.
+                kwargs["metavar"] = spec.name.upper()
+                parser.add_argument(spec.name, nargs="*", **kwargs)
+            else:
+                parser.add_argument(spec.name, nargs="?", **kwargs)
+        else:
+            flags = [spec.cli_name] + ([a.short] if a.short else [])
+            if spec.is_collection:
+                kwargs["action"] = CollectionAction
+                kwargs["nargs"] = "+"
+                kwargs["metavar"] = spec.name.upper()
+            elif spec.annotation is bool:
+                kwargs["action"] = argparse.BooleanOptionalAction
+            parser.add_argument(*flags, dest=spec.name, **kwargs)
+
+
 def build_parser(
     name: str,
     description: str,
@@ -86,8 +123,16 @@ def build_parser(
     commands: Sequence[CommandSpec],
     output: TextIO,
     error_output: TextIO,
+    root_command: str | None = None,
 ) -> Parser:
-    """Build an argparse command tree while preserving absent argument values."""
+    """Build an argparse command tree while preserving absent argument values.
+
+    With ``root_command`` naming the only command, no subparsers are
+    created: the command's arguments live on the root parser, so a
+    single-purpose tool takes its options and positionals directly
+    (``backup /data --keep 3``) and zero arguments dispatch to
+    that command.
+    """
     factory = partial(Parser, output=output, error_output=error_output)
     root = factory(prog=name, description=description)
     root.add_argument(
@@ -98,6 +143,19 @@ def build_parser(
     )
     root.add_argument("--color", choices=("auto", "always", "never"), default=argparse.SUPPRESS)
     root.set_defaults(_active_parser=root)
+    if root_command is not None:
+        command = next(c for c in commands if c.name == root_command)
+        # Root-owned flags keep their meaning; a command argument may not
+        # shadow them, or dispatch would depend on argparse internals.
+        for spec in command.arguments:
+            if spec.cli_name in ("--version", "--color") or spec.name == "color":
+                raise ValueError(
+                    f"root command argument {spec.cli_name} collides with the "
+                    "application-level option of the same name"
+                )
+        root.set_defaults(_command=command.name)
+        _add_arguments(root, command)
+        return root
     groups = {(): root}
     subparsers = {}
     for command in commands:
@@ -121,37 +179,5 @@ def build_parser(
             parent = path
         parser = groups[parent]
         parser.set_defaults(_command=command.name)
-        for spec in command.arguments:
-            a = spec.argument
-            details = [a.help] if a.help else []
-            if spec.is_collection:
-                details.append("multiple values; comma-separated in env/config/prompt")
-            if a.env:
-                details.append(f"env: {a.env}")
-            if a.config:
-                details.append(f"config: {a.config}")
-            if a.default is not MISSING:
-                details.append(f"default: {spec.display(a.default)}")
-            if a.choices:
-                details.append("choices: " + ", ".join(map(str, a.choices)))
-            # @AI: Preserve absence so lower-priority configuration remains visible.
-            kwargs = {"default": argparse.SUPPRESS, "help": "; ".join(details)}
-            if a.positional:
-                if spec.is_collection:
-                    # nargs="*" + SUPPRESS keeps absence visible to the resolver,
-                    # so env/config/default/prompt still apply and a required
-                    # collection is enforced there; argv presence means >= 1 value.
-                    kwargs["metavar"] = spec.name.upper()
-                    parser.add_argument(spec.name, nargs="*", **kwargs)
-                else:
-                    parser.add_argument(spec.name, nargs="?", **kwargs)
-            else:
-                flags = [spec.cli_name] + ([a.short] if a.short else [])
-                if spec.is_collection:
-                    kwargs["action"] = CollectionAction
-                    kwargs["nargs"] = "+"
-                    kwargs["metavar"] = spec.name.upper()
-                elif spec.annotation is bool:
-                    kwargs["action"] = argparse.BooleanOptionalAction
-                parser.add_argument(*flags, dest=spec.name, **kwargs)
+        _add_arguments(parser, command)
     return root

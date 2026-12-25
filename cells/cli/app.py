@@ -66,6 +66,7 @@ class App:
         env_files: Sequence[str | Path] = (),
         config: Mapping[str, Any] | str | Path | None = None,
         source_order: tuple[str, ...] = DEFAULT_SOURCE_ORDER,
+        default_command: str | None = None,
     ):
         """Configure application identity and deployment sources without I/O.
 
@@ -78,6 +79,13 @@ class App:
             env_files: Explicit dotenv paths, in increasing precedence.
             config: Configuration mapping or TOML file path.
             source_order: Source precedence with CLI first and default last.
+            default_command: Command dispatched when argv names none.
+                Zero arguments run it directly instead of opening the
+                menu (interactive) or printing help (piped). When it is
+                the only registered command, its arguments live on the
+                root parser: a single-purpose tool takes options and
+                positionals without a subcommand token. Explicit
+                subcommands keep working when several are registered.
 
         Raises:
             ValueError: The source order is invalid.
@@ -88,6 +96,9 @@ class App:
         self.env_files, self.config = tuple(env_files), config
         # @Human: Deployment precedence belongs to the application, not individual arguments.
         self._source_order = validate_source_order(source_order)
+        # @Human: Entry shape is application policy too: whether a bare
+        # invocation opens a menu or runs the one job the tool exists for.
+        self.default_command = default_command
         self._commands: dict[str, CommandSpec] = {}
 
     @property
@@ -138,6 +149,19 @@ class App:
         argv = list(sys.argv[1:] if argv is None else argv)
         if machine:
             session.color_choice = ColorChoice.NEVER
+        if self.default_command is not None and self.default_command not in self._commands:
+            raise ValueError(
+                f"default_command {self.default_command!r} is not a registered command"
+            )
+        # Single-command shape: the default command's arguments move to
+        # the root parser, so the tool reads as one command, not a menu
+        # of one. With several commands the default only fills the bare
+        # invocation; its options still sit behind its subcommand token.
+        root_command = (
+            self.default_command
+            if self.default_command is not None and len(self._commands) == 1
+            else None
+        )
         parser = build_parser(
             self.name,
             self.description,
@@ -145,6 +169,7 @@ class App:
             tuple(self._commands.values()),
             session.output,
             error_output,
+            root_command=root_command,
         )
         try:
             values = vars(parser.parse_args(argv))
@@ -156,6 +181,8 @@ class App:
             choice = ColorChoice(values.pop("color"))
             if not machine:
                 session.color_choice = choice
+        if key is None and self.default_command is not None and active is parser:
+            key = self.default_command
         if key is None and (active is not parser or not session.interactive or not self._commands):
             if active is parser and not machine:
                 session.show_banner(mode=EntryMode.FALLBACK_HELP)

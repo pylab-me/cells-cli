@@ -58,6 +58,42 @@ python main.py
 
 The same handlers serve direct invocation and interactive menus. Without arguments, an interactive terminal opens the menu; noninteractive execution displays help.
 
+### Entry shape: `default_command`
+
+How a bare invocation behaves is application policy, declared once on
+the `App`, not a property of any single command. By default, zero
+arguments open the menu on an interactive terminal and display help
+otherwise. An application whose common case is one command declares it
+as the default instead:
+
+```python
+app = App("backup", version="1.0.0", default_command="run")
+
+
+@app.command("run")
+def run(
+    path: str = Argument(positional=True, default="."),
+    keep: int = Argument(default=7),
+) -> int: ...
+```
+
+Zero arguments then dispatch the default command directly — no menu, no
+help fallback — on a terminal or piped. When the default is the only
+registered command, its arguments live on the root parser, so the
+application reads as a single command: `backup`, `backup /data --keep 3`
+and `backup --help`. When several commands are registered, the default
+only fills the bare invocation; explicit subcommands keep working and
+their options stay behind their subcommand token. The root-owned
+`--version` and `--color` options keep their meaning in both shapes and
+may not be shadowed by command arguments.
+
+Entry shape composes with execution mode: `default_command` decides
+*what* a bare invocation runs, `app.run(machine=True)` decides *how* it
+runs — no prompts, no banner, no colour, missing required values exit
+2. Together they cover the fully noninteractive single-command shape
+that scripts and CI expect, without the application writing its own
+argument handling.
+
 ## Configuration
 
 Default precedence, from highest to lowest: **CLI > environment > dotenv > TOML > declared default**.
